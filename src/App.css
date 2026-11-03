@@ -1,0 +1,146 @@
+/* Preview Canvas Layout (For testing navbar positioning & scrolling) */
+
+.vista-app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #ffffff 0%, #f9f9fb 100%);
+}
+
+.preview-viewport {
+  flex: 1 1 auto;
+  /* Top spacing so fixed floating navbar does not occlude page content */
+  padding-top: 110px;
+  padding-bottom: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.preview-container {
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 40px 24px 0;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.preview-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  background-color: rgba(23, 101, 232, 0.08);
+  border: 1px solid rgba(23, 101, 232, 0.16);
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1765e8;
+  letter-spacing: 0.02em;
+  margin-bottom: 24px;
+}
+
+.preview-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #1765e8;
+}
+
+.preview-headline {
+  font-size: clamp(32px, 5vw, 54px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: #171717;
+  margin: 0 0 18px 0;
+  max-width: 760px;
+}
+
+.preview-subheadline {
+  font-size: clamp(15px, 2vw, 17px);
+  line-height: 1.6;
+  color: #555555;
+  max-width: 680px;
+  margin: 0 auto 40px;
+}
+
+.preview-grid-specs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  width: 100%;
+  max-width: 860px;
+  margin-top: 20px;
+}
+
+.spec-card {
+  padding: 24px 20px;
+  background-color: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 12px;
+  text-align: left;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+}
+
+.spec-card__label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #1765e8;
+  display: block;
+  margin-bottom: 8px;
+}
+
+.spec-card__val {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #333333;
+}
+
+/* Scroll canvas area to verify navbar fixed position and blur effect */
+.preview-scroll-canvas {
+  margin-top: 80px;
+  width: 100%;
+  max-width: 980px;
+  padding: 0 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.preview-scroll-box {
+  height: 480px;
+  background: repeating-linear-gradient(
+    45deg,
+    #fafafa,
+    #fafafa 15px,
+    #f3f3f5 15px,
+    #f3f3f5 30px
+  );
+  border: 1px dashed rgba(0, 0, 0, 0.12);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+  text-align: center;
+  color: #777777;
+  font-size: 14px;
+}
+
+@media (max-width: 768px) {
+  .preview-viewport {
+    padding-top: 90px;
+  }
+
+  .preview-grid-specs {
+    grid-template-columns: 1fr;
+  }
+}
