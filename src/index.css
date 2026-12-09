@@ -1,25 +1,53 @@
-:root {
-  --nav-background: rgba(255, 255, 255, 0.82);
-  --nav-border: rgba(0, 0, 0, 0.08);
-  --nav-text: #171717;
-  --nav-text-muted: #5f6368;
-  --brand-blue: #1765E8;
-  --underline-color: #171717;
-  --cta-bg: #141414;
-  --cta-bg-hover: #262626;
-  --cta-text: #ffffff;
-  --bg-page: #ffffff;
-  --text-main: #171717;
+/* ==========================================================================
+   VISTA TECHNOLOGIES — GLOBAL DESIGN SYSTEM
+   Orange (#F47721) · Black (#111111) · White (#FFFFFF) · Light Grey (#F3F3F3)
+   Display: Anton (Uppercase Condensed) · Body/UI: Inter
+   ========================================================================== */
 
-  --sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+:root {
+  /* Core Brand Palette */
+  --brand-orange: #f47721;
+  --brand-orange-hover: #df6410;
+  --brand-orange-tint: rgba(244, 119, 33, 0.1);
+  --brand-orange-border: rgba(244, 119, 33, 0.3);
+
+  --color-black: #111111;
+  --color-dark-grey: #242424;
+  --color-white: #ffffff;
+  --color-light-grey: #f3f3f3;
+  --color-secondary-text: #686868;
+  --color-light-border: #e5e5e5;
+  --color-dark-border: rgba(255, 255, 255, 0.14);
+
+  /* Navbar Surface Tokens */
+  --nav-background: rgba(255, 255, 255, 0.8);
+  --nav-border: rgba(17, 17, 17, 0.08);
+  --nav-text: #111111;
+  --nav-text-muted: #686868;
+
+  /* Semantic Surface Aliases */
+  --bg-page: #ffffff;
+  --text-main: #111111;
+
+  /* Typography */
+  --font-display: 'Anton', Impact, 'Arial Narrow', sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --sans: var(--font-sans);
   --mono: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
 
-  font-family: var(--sans);
+  /* Layout & Radii */
+  --container-max: 1280px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --ease-editorial: cubic-bezier(0.16, 1, 0.3, 1);
+
+  font-family: var(--font-sans);
   color: var(--text-main);
   background-color: var(--bg-page);
-  line-height: 1.5;
+  line-height: 1.55;
   font-weight: 400;
-
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -38,8 +66,10 @@ body {
   padding: 0;
   width: 100%;
   min-height: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
+  scroll-behavior: smooth;
   background-color: var(--bg-page);
+  color: var(--text-main);
 }
 
 #root {
@@ -49,4 +79,73 @@ body {
   padding: 0;
   display: flex;
   flex-direction: column;
+}
+
+/* Shared Screen-Reader Utility */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Shared Architectural Eyebrow & Section System */
+.vista-container {
+  width: 100%;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 0 clamp(20px, 4vw, 48px);
+}
+
+.vista-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--brand-orange);
+}
+
+.vista-eyebrow::before {
+  content: '';
+  display: inline-block;
+  width: 22px;
+  height: 2px;
+  background-color: var(--brand-orange);
+}
+
+.vista-section-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(2.4rem, 5.2vw, 4.75rem);
+  line-height: 0.96;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+  color: inherit;
+}
+
+.vista-text-orange {
+  color: var(--brand-orange);
+}
+
+/* Global Focus Visible Ring */
+:focus-visible {
+  outline: 2px solid var(--brand-orange);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html,
+  body {
+    scroll-behavior: auto;
+  }
 }

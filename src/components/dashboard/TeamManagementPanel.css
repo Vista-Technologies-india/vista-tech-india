@@ -1,0 +1,372 @@
+/* ==========================================================================
+   VISTA TECHNOLOGIES — ADMIN TEAM MANAGEMENT MODULE
+   White Cards · Light Grey Rows (#F3F3F3) · Black (#111111) · Orange (#F47721)
+   ========================================================================== */
+
+.tm-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.tm-notice-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background-color: var(--brand-orange-tint);
+  border: 1px solid var(--brand-orange-border);
+  color: var(--color-black);
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.tm-notice-banner svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--brand-orange);
+}
+
+.tm-notice-banner code {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background-color: var(--color-white);
+  border: 1px solid var(--color-light-border);
+  color: var(--color-black);
+}
+
+/* Summary Stats */
+.tm-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.tm-stat-card {
+  padding: 18px 20px;
+  border-radius: 14px;
+  background-color: var(--color-white);
+  border: 1px solid var(--color-light-border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tm-stat-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-secondary-text);
+}
+
+.tm-stat-val {
+  font-family: var(--font-display);
+  font-size: 1.85rem;
+  font-weight: 400;
+  color: var(--color-black);
+  line-height: 1.05;
+}
+
+.tm-stat-val--cyan {
+  color: var(--brand-orange);
+}
+
+.tm-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+/* Invite Form */
+.tm-invite-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) auto;
+  gap: 14px;
+  align-items: end;
+}
+
+.tm-invite-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.tm-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--color-light-border);
+  background-color: var(--color-light-grey);
+  color: var(--color-black);
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  outline: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.tm-input::placeholder {
+  color: #9ca3af;
+}
+
+.tm-input:focus {
+  background-color: var(--color-white);
+  border-color: var(--brand-orange);
+  box-shadow: 0 0 0 3px rgba(244, 119, 33, 0.14);
+}
+
+.tm-invite-btn {
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 10px;
+  border: none;
+  background-color: var(--brand-orange);
+  color: var(--color-white);
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
+}
+
+.tm-invite-btn:hover:not(:disabled) {
+  background-color: var(--brand-orange-hover);
+  transform: translateY(-1px);
+}
+
+.tm-invite-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.tm-refresh-btn {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--color-light-border);
+  background-color: var(--color-light-grey);
+  color: var(--color-black);
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+
+.tm-refresh-btn:hover:not(:disabled) {
+  border-color: var(--brand-orange);
+  color: var(--brand-orange);
+  background-color: var(--color-white);
+}
+
+.tm-spin {
+  animation: authSpin 0.8s linear infinite;
+}
+
+/* Member List */
+.tm-empty-state {
+  margin: 0;
+  padding: 16px;
+  border-radius: 10px;
+  background-color: var(--color-light-grey);
+  border: 1px solid var(--color-light-border);
+  font-size: 0.86rem;
+  color: var(--color-secondary-text);
+}
+
+.tm-member-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tm-member-row {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background-color: var(--color-light-grey);
+  border: 1px solid var(--color-light-border);
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) auto auto;
+  align-items: center;
+  gap: 16px;
+}
+
+.tm-member-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.tm-member-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tm-member-name {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--color-black);
+}
+
+.tm-self-pill {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: var(--color-black);
+  color: var(--color-white);
+}
+
+.tm-member-email {
+  font-size: 0.82rem;
+  color: var(--color-secondary-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tm-member-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tm-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.tm-status-badge.is-active {
+  background-color: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+}
+
+.tm-status-badge.is-inactive {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+}
+
+.tm-role-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background-color: var(--color-white);
+  border: 1px solid var(--color-light-border);
+}
+
+.tm-role-icon--admin {
+  color: var(--brand-orange);
+}
+
+.tm-role-icon--editor {
+  color: var(--color-black);
+}
+
+.tm-role-text {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: capitalize;
+  color: var(--color-black);
+}
+
+.tm-role-select {
+  background: transparent;
+  border: none;
+  color: var(--color-black);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+}
+
+.tm-role-select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tm-toggle-btn {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  border: 1px solid var(--color-light-border);
+  background-color: var(--color-white);
+  color: var(--color-black);
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.tm-toggle-btn.is-deactivate:hover:not(:disabled) {
+  border-color: #ef4444;
+  background-color: #fef2f2;
+  color: #b91c1c;
+}
+
+.tm-toggle-btn.is-activate:hover:not(:disabled) {
+  border-color: #16a34a;
+  background-color: #f0fdf4;
+  color: #15803d;
+}
+
+.tm-toggle-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 960px) {
+  .tm-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tm-invite-form {
+    grid-template-columns: 1fr;
+  }
+
+  .tm-invite-btn {
+    width: 100%;
+  }
+
+  .tm-member-row {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 520px) {
+  .tm-stats-grid {
+    grid-template-columns: 1fr;
+  }
+}

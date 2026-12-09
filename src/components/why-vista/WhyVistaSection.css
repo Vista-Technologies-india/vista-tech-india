@@ -1,0 +1,180 @@
+/* ==========================================================================
+   WHY VISTA SECTION — DARK BLACK (#111111) CONTRAST BAND
+   Filled Dark Grey (#242424) Cards · White Typography · Orange (#F47721) Accents
+   ========================================================================== */
+
+.why-section {
+  position: relative;
+  width: 100%;
+  padding: clamp(72px, 10vw, 120px) 0;
+  background-color: var(--color-black);
+  color: var(--color-white);
+}
+
+.why-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: clamp(24px, 4vw, 56px);
+  align-items: end;
+  padding-bottom: 36px;
+  border-bottom: 1px solid var(--color-dark-border);
+  margin-bottom: clamp(30px, 4.5vw, 48px);
+}
+
+.why-header__left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.why-heading {
+  color: var(--color-white);
+  max-width: 15ch;
+}
+
+.why-header__right {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.why-statement {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--color-white);
+}
+
+.why-supporting {
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* --------------------------------------------------------------------------
+   Six Filled Contrast Cards
+   -------------------------------------------------------------------------- */
+.why-pillars-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.why-card {
+  position: relative;
+  background-color: var(--color-dark-grey);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  overflow: hidden;
+  transition:
+    transform 0.24s var(--ease-editorial),
+    border-color 0.24s var(--ease-editorial),
+    background-color 0.24s var(--ease-editorial);
+}
+
+.why-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--brand-orange);
+  background-color: #292929;
+}
+
+.why-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.why-card__icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  background-color: rgba(244, 119, 33, 0.14);
+  border: 1px solid rgba(244, 119, 33, 0.34);
+  color: var(--brand-orange);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.why-card__index {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.28);
+  transition: color 0.24s ease;
+}
+
+.why-card:hover .why-card__index {
+  color: var(--brand-orange);
+}
+
+.why-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.why-card__title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--color-white);
+}
+
+.why-card__desc {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.74);
+}
+
+.why-card__bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background-color: var(--brand-orange);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.28s var(--ease-editorial);
+}
+
+.why-card:hover .why-card__bar {
+  transform: scaleX(1);
+}
+
+@media (max-width: 960px) {
+  .why-header {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+
+  .why-heading {
+    max-width: none;
+  }
+
+  .why-pillars-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .why-pillars-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .why-card {
+    padding: 20px;
+  }
+}

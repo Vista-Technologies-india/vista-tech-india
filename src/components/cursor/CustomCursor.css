@@ -1,0 +1,130 @@
+/* ==========================================================================
+   VISTA TECHNOLOGIES — PRECISION EDITORIAL CURSOR
+   Active ONLY on fine-pointer hover-capable desktop/laptop devices
+   ========================================================================== */
+
+@media (hover: hover) and (pointer: fine) {
+  html.has-vista-cursor,
+  html.has-vista-cursor body,
+  html.has-vista-cursor a,
+  html.has-vista-cursor button,
+  html.has-vista-cursor [role='button'] {
+    cursor: none !important;
+  }
+
+  html.has-vista-cursor input,
+  html.has-vista-cursor textarea,
+  html.has-vista-cursor select,
+  html.has-vista-cursor [contenteditable='true'] {
+    cursor: text !important;
+  }
+}
+
+.vista-custom-cursor {
+  display: none;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vista-custom-cursor.is-visible {
+    display: block;
+    opacity: 1;
+  }
+
+  .vista-custom-cursor[data-variant='hidden'] {
+    opacity: 0;
+  }
+}
+
+/* Central Orange Dot with Crisp White Outline for High Contrast */
+.vista-cursor-dot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f47721;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(17, 17, 17, 0.28);
+  will-change: transform;
+  transition:
+    width 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    height 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 0.2s ease,
+    opacity 0.2s ease;
+}
+
+/* Outer Precision Ring */
+.vista-cursor-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform;
+  transition:
+    width 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    height 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.2s ease;
+}
+
+.vista-cursor-ring__inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 1.5px solid rgba(17, 17, 17, 0.42);
+  background: rgba(244, 119, 33, 0.04);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.32);
+  transition:
+    border-color 0.22s ease,
+    background 0.22s ease,
+    transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Hover over Clickable Links & Buttons */
+.vista-custom-cursor[data-variant='interactive'] .vista-cursor-ring {
+  width: 42px;
+  height: 42px;
+}
+
+.vista-custom-cursor[data-variant='interactive'] .vista-cursor-ring__inner {
+  border-color: #f47721;
+  background: rgba(244, 119, 33, 0.1);
+}
+
+.vista-custom-cursor[data-variant='interactive'] .vista-cursor-dot {
+  width: 5px;
+  height: 5px;
+  background: #f47721;
+}
+
+/* Hover over Interactive VT Emblem */
+.vista-custom-cursor[data-variant='3d'] .vista-cursor-ring {
+  width: 48px;
+  height: 48px;
+}
+
+.vista-custom-cursor[data-variant='3d'] .vista-cursor-ring__inner {
+  border-color: #f47721;
+  border-style: dashed;
+  background: rgba(244, 119, 33, 0.08);
+  transform: rotate(45deg);
+}
+
+/* Click / Press Feedback */
+.vista-custom-cursor.is-pressed .vista-cursor-ring__inner {
+  transform: scale(0.84);
+}
+
+.vista-custom-cursor.is-pressed[data-variant='3d'] .vista-cursor-ring__inner {
+  transform: rotate(45deg) scale(0.86);
+}

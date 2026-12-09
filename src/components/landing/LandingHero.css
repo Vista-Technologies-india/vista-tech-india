@@ -1,0 +1,220 @@
+/* ==========================================================================
+   VISTA TECHNOLOGIES — HERO & VT LOGO REVEAL
+   White Editorial Ground · Black Contrast Emblem Module · Orange Accents
+   ========================================================================== */
+
+.hero-section {
+  position: relative;
+  width: 100%;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  padding: clamp(104px, 13vh, 132px) 0 clamp(36px, 5vh, 56px);
+  background-color: var(--color-white);
+  color: var(--color-black);
+  overflow: hidden;
+  border-bottom: 1px solid var(--color-light-border);
+}
+
+.hero-grid-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(17, 17, 17, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 17, 17, 0.035) 1px, transparent 1px);
+  background-size: 72px 72px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.15));
+}
+
+.hero-inner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(32px, 5vh, 52px);
+}
+
+.hero-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.9fr);
+  align-items: center;
+  gap: clamp(28px, 4.5vw, 60px);
+}
+
+/* --------------------------------------------------------------------------
+   Left Typography & CTAs
+   -------------------------------------------------------------------------- */
+.hero-copy-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.hero-eyebrow-wrap {
+  margin-bottom: 16px;
+}
+
+.hero-headline {
+  margin: 0 0 20px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(2.65rem, 6.1vw, 5.65rem);
+  line-height: 0.95;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+  color: var(--color-black);
+  max-width: 15.5ch;
+}
+
+.hero-supporting {
+  margin: 0 0 28px;
+  font-family: var(--font-sans);
+  font-size: clamp(1rem, 1.35vw, 1.18rem);
+  line-height: 1.6;
+  color: var(--color-secondary-text);
+  max-width: 48ch;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 30px;
+}
+
+.hero-capabilities {
+  list-style: none;
+  margin: 0;
+  padding: 20px 0 0;
+  width: 100%;
+  border-top: 1px solid var(--color-light-border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+}
+
+.hero-capability-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-dark-grey);
+}
+
+.hero-capability-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--brand-orange);
+  flex-shrink: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Right Transparent VT Mark Stage (Unboxed, Original Proportions 732 / 492)
+   -------------------------------------------------------------------------- */
+.hero-reveal-col {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vt-logo-stage {
+  position: relative;
+  width: min(100%, 440px);
+  aspect-ratio: 732 / 492;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vt-logo-canvas {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* --------------------------------------------------------------------------
+   Scroll Indicator
+   -------------------------------------------------------------------------- */
+.hero-scroll-row {
+  display: flex;
+  justify-content: center;
+  transition: opacity 0.35s ease;
+}
+
+.hero-scroll-row.is-dimmed {
+  opacity: 0.25;
+}
+
+.hero-scroll-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--color-light-border);
+  background-color: var(--color-light-grey);
+  color: var(--color-black);
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.hero-scroll-btn:hover {
+  border-color: var(--brand-orange);
+  background-color: var(--brand-orange-tint);
+}
+
+.hero-scroll-text {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.hero-scroll-arrow {
+  display: inline-flex;
+  align-items: center;
+  color: var(--brand-orange);
+}
+
+/* --------------------------------------------------------------------------
+   Responsive Breakpoints
+   -------------------------------------------------------------------------- */
+@media (max-width: 980px) {
+  .hero-split {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+
+  .hero-headline {
+    max-width: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .hero-section {
+    padding-top: 94px;
+  }
+
+  .hero-headline {
+    font-size: clamp(2.15rem, 11vw, 2.8rem);
+  }
+
+  .hero-actions {
+    width: 100%;
+  }
+
+  .hero-actions .vista-btn {
+    flex: 1 1 auto;
+  }
+}

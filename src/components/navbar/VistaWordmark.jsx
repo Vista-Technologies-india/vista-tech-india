@@ -1,31 +1,28 @@
 import React from 'react'
+import vistaLogo from '../../assets/vista-logo.jpg'
 
 /**
- * Reusable Vista Technologies wordmark component.
- * Displays the architectural two-line brand mark:
- * Line 1: V I S T A (Brand Blue)
- * Line 2: T E C H N O L O G I E S (Near Black)
+ * Vista Technologies Header Brand Lockup:
+ * Official VT emblem badge + VISTA TECHNOLOGIES wordmark.
  */
 export default function VistaWordmark({ className = '', onClick }) {
   return (
     <a
-      href="#"
+      href="#home"
       className={`vista-wordmark ${className}`}
       onClick={(e) => {
-        if (onClick) {
-          onClick(e)
-        }
+        if (onClick) onClick(e)
       }}
       aria-label="Vista Technologies Home"
     >
-      <span className="vista-wordmark__brand" aria-hidden="true">
-        V I S T A
+      <span className="vista-wordmark__badge" aria-hidden="true">
+        <img src={vistaLogo} alt="" className="vista-wordmark__img" />
       </span>
-      <span className="vista-wordmark__sub" aria-hidden="true">
-        T E C H N O L O G I E S
+      <span className="vista-wordmark__text" aria-hidden="true">
+        <span className="vista-wordmark__brand">VISTA</span>
+        <span className="vista-wordmark__sub">TECHNOLOGIES</span>
       </span>
       <span className="sr-only">Vista Technologies</span>
     </a>
   )
 }
-
