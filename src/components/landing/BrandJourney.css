@@ -1,0 +1,344 @@
+/* ==========================================================================
+   VISTA TECHNOLOGIES — SHARED BRAND JOURNEY
+
+   One WebGL VT travels through:
+
+   INTRO CENTER
+        ↓
+   DISSOLVE
+        ↓
+   PARTICLE TRAVEL
+        ↓
+   HERO RIGHT
+        ↓
+   REFORM
+        ↓
+   INTERACTIVE HOLD
+        ↓
+   SECOND DISSOLVE
+        ↓
+   ABOUT
+   ========================================================================== */
+
+
+/* ==========================================================================
+   JOURNEY ROOT
+   ========================================================================== */
+
+.brand-journey {
+    position: relative;
+
+    width: 100%;
+
+    isolation: isolate;
+
+    background:
+        var(--color-white);
+}
+
+
+/* ==========================================================================
+   SHARED VT LAYER
+
+   This layer spans the entire Intro + Hero journey.
+
+   IMPORTANT:
+   pointer-events stays none because the parent .brand-journey receives
+   pointer movement and passes it into the WebGL renderer.
+   ========================================================================== */
+
+.brand-journey__vt-layer {
+    position: absolute;
+
+    inset: 0;
+
+    z-index: 8;
+
+    pointer-events: none;
+
+    overflow: visible;
+}
+
+
+/* ==========================================================================
+   VIEWPORT
+
+   The WebGL renderer itself will calculate where the VT belongs using:
+
+   introTargetRef
+   heroTargetRef
+   journeyProgressRef
+
+   Therefore this viewport covers the browser viewport rather than being
+   restricted to either the Intro or Hero column.
+   ========================================================================== */
+
+.brand-journey__vt-viewport {
+    position: sticky;
+
+    top: 0;
+
+    width: 100%;
+
+    height: 100svh;
+
+    min-height: 620px;
+
+    overflow: hidden;
+
+    pointer-events: none;
+}
+
+
+/* ==========================================================================
+   SHARED VT STAGE
+
+   Override the normal section-specific VT dimensions.
+
+   The shared canvas needs access to the ENTIRE viewport because particles
+   physically travel from the Intro center to the Hero destination.
+   ========================================================================== */
+
+.brand-journey__vt-viewport .vt-logo-stage {
+    position: absolute;
+
+    inset: 0;
+
+    width: 100%;
+
+    height: 100%;
+
+    aspect-ratio: auto;
+
+    display: block;
+
+    pointer-events: none;
+}
+
+
+/* ==========================================================================
+   SHARED CANVAS
+   ========================================================================== */
+
+.brand-journey__vt-viewport .vt-logo-canvas {
+    position: absolute;
+
+    inset: 0;
+
+    display: block;
+
+    width: 100%;
+
+    height: 100%;
+
+    background: transparent;
+
+    pointer-events: none;
+}
+
+
+/* ==========================================================================
+   TARGETS
+
+   These are invisible measurement boxes.
+
+   BrandIntro will contain:
+
+       .brand-intro__vt-target
+
+   LandingHero will contain:
+
+       .hero-vt-target
+
+   The shared WebGL renderer reads their DOM positions and moves the SAME
+   VT between them.
+   ========================================================================== */
+
+.brand-intro__vt-target,
+.hero-vt-target {
+    position: relative;
+
+    display: block;
+
+    pointer-events: none;
+
+    visibility: hidden;
+}
+
+
+/* ==========================================================================
+   INTRO TARGET
+   ========================================================================== */
+
+.brand-intro__vt-target {
+    width:
+        clamp(330px,
+            34vw,
+            510px);
+
+    aspect-ratio:
+        732 / 492;
+
+    flex:
+        0 0 auto;
+}
+
+
+/* ==========================================================================
+   HERO TARGET
+   ========================================================================== */
+
+.hero-vt-target {
+    width:
+        min(100%,
+            440px);
+
+    aspect-ratio:
+        732 / 492;
+
+    margin:
+        0 auto;
+}
+
+
+/* ==========================================================================
+   LAYER ORDER
+
+   Normal section content remains visible underneath the shared VT.
+
+   The VT is above the grid/background but should not interfere with
+   navigation or buttons.
+   ========================================================================== */
+
+.brand-journey .brand-intro,
+
+.brand-journey .hero-section {
+    position: relative;
+
+    z-index: 1;
+}
+
+
+.brand-journey .brand-intro__grid,
+
+.brand-journey .hero-grid-bg {
+    z-index: 0;
+}
+
+
+.brand-journey .brand-intro__composition,
+
+.brand-journey .hero-inner {
+    position: relative;
+
+    z-index: 2;
+}
+
+
+/* ==========================================================================
+   NAVIGATION SAFETY
+
+   Navbar must remain above the cinematic canvas.
+   ========================================================================== */
+
+.vista-app>nav,
+.vista-app header {
+    z-index: 50;
+}
+
+
+/* ==========================================================================
+   TABLET
+   ========================================================================== */
+
+@media (max-width: 980px) {
+
+    .brand-journey__vt-viewport {
+        min-height: 560px;
+    }
+
+
+    .brand-intro__vt-target {
+        width:
+            clamp(300px,
+                48vw,
+                430px);
+    }
+
+
+    .hero-vt-target {
+        width:
+            min(82vw,
+                440px);
+    }
+}
+
+
+/* ==========================================================================
+   MOBILE
+   ========================================================================== */
+
+@media (max-width: 640px) {
+
+    .brand-journey__vt-viewport {
+        min-height: 520px;
+    }
+
+
+    .brand-intro__vt-target {
+        width:
+            min(82vw,
+                370px);
+    }
+
+
+    .hero-vt-target {
+        width:
+            min(90vw,
+                380px);
+    }
+}
+
+
+/* ==========================================================================
+   SMALL MOBILE
+   ========================================================================== */
+
+@media (max-width: 480px) {
+
+    .brand-journey__vt-viewport {
+        min-height: 480px;
+    }
+
+
+    .brand-intro__vt-target {
+        width:
+            min(86vw,
+                340px);
+    }
+
+
+    .hero-vt-target {
+        width:
+            min(92vw,
+                350px);
+    }
+}
+
+
+/* ==========================================================================
+   REDUCED MOTION
+
+   The JS renderer will handle the actual reduced-motion VT state.
+
+   CSS only removes unnecessary transitions from the shared layer.
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .brand-journey__vt-layer,
+    .brand-journey__vt-viewport,
+    .brand-journey__vt-viewport .vt-logo-stage {
+        transition: none;
+    }
+}

@@ -1,6 +1,15 @@
 import React, { useEffect, useRef } from 'react'
 import vistaLogo from '../../assets/vista-logo.jpg'
-import { buildVTMesh } from './vtMeshBuilder'
+
+import {
+  buildVTMesh,
+  sampleLogoParticles,
+} from './vtMeshBuilder'
+
+
+/* ==========================================================================
+   VT MESH — VERTEX SHADER
+   ========================================================================== */
 
 const MESH_VERTEX_SRC = `
   attribute vec3 a_pos;
@@ -9,6 +18,7 @@ const MESH_VERTEX_SRC = `
 
   uniform vec2 u_canvasSize;
   uniform vec2 u_centerOffset;
+
   uniform float u_rotX;
   uniform float u_rotY;
   uniform float u_focal;
@@ -19,33 +29,68 @@ const MESH_VERTEX_SRC = `
   void main() {
     float cy = cos(u_rotY);
     float sy = sin(u_rotY);
+
     float cx = cos(u_rotX);
     float sx = sin(u_rotX);
 
-    float x1 = a_pos.x * cy + a_pos.z * sy;
-    float z1 = -a_pos.x * sy + a_pos.z * cy;
-    float y2 = a_pos.y * cx - z1 * sx;
-    float z2 = a_pos.y * sx + z1 * cx;
+    float x1 =
+      a_pos.x * cy +
+      a_pos.z * sy;
 
-    float perspective = u_focal / max(60.0, u_focal - z2);
-    float sxScreen = u_centerOffset.x + x1 * perspective;
-    float syScreen = u_centerOffset.y + y2 * perspective;
+    float z1 =
+      -a_pos.x * sy +
+      a_pos.z * cy;
+
+    float y2 =
+      a_pos.y * cx -
+      z1 * sx;
+
+    float z2 =
+      a_pos.y * sx +
+      z1 * cx;
+
+    float perspective =
+      u_focal /
+      max(
+        60.0,
+        u_focal - z2
+      );
+
+    float screenX =
+      u_centerOffset.x +
+      x1 * perspective;
+
+    float screenY =
+      u_centerOffset.y +
+      y2 * perspective;
 
     vec2 clip = vec2(
-      (sxScreen / u_canvasSize.x) * 2.0 - 1.0,
-      1.0 - (syScreen / u_canvasSize.y) * 2.0
+      (screenX / u_canvasSize.x) * 2.0 - 1.0,
+      1.0 - (screenY / u_canvasSize.y) * 2.0
     );
 
-    gl_Position = vec4(clip, 0.0, 1.0);
+    gl_Position =
+      vec4(
+        clip,
+        0.0,
+        1.0
+      );
+
     v_uv = a_uv;
     v_energy = a_energy;
   }
 `
 
+
+/* ==========================================================================
+   VT MESH — FRAGMENT SHADER
+   ========================================================================== */
+
 const MESH_FRAGMENT_SRC = `
   precision mediump float;
 
   uniform sampler2D u_texture;
+
   uniform float u_dissolve;
   uniform float u_fade;
   uniform float u_lightMode;
@@ -53,396 +98,2595 @@ const MESH_FRAGMENT_SRC = `
   varying vec2 v_uv;
   varying float v_energy;
 
+
   float hash21(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
+    p = fract(
+      p *
+      vec2(
+        123.34,
+        456.21
+      )
+    );
+
+    p += dot(
+      p,
+      p + 45.32
+    );
+
+    return fract(
+      p.x * p.y
+    );
   }
 
+
   void main() {
-    vec4 tex = texture2D(u_texture, v_uv);
-    float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+    vec4 tex =
+      texture2D(
+        u_texture,
+        v_uv
+      );
 
-    // Smoothly key out pure black background of vista-logo.jpg for full transparency
-    float logoAlpha = smoothstep(0.05, 0.34, luma);
-    if (logoAlpha < 0.01) discard;
+    float luma =
+      dot(
+        tex.rgb,
+        vec3(
+          0.299,
+          0.587,
+          0.114
+        )
+      );
 
-    // Preserve reveal/dissolve mask
-    float cell = hash21(floor(v_uv * 220.0));
-    float threshold = mix(-0.22, 1.08, u_dissolve);
-    float dissolveMask = u_dissolve <= 0.001
-      ? 1.0
-      : (1.0 - smoothstep(cell - 0.14, cell + 0.06, threshold));
-    float alpha = logoAlpha * dissolveMask * u_fade;
-    if (alpha < 0.01) discard;
+    /*
+     * Remove the black source-image
+     * background.
+     */
+    float logoAlpha =
+      smoothstep(
+        0.05,
+        0.34,
+        luma
+      );
 
-    // Clean adaptive ink: #111111 on light backgrounds, #FFFFFF on dark backgrounds
-    vec3 lightInk = vec3(0.067, 0.067, 0.067);
-    vec3 darkInk = tex.rgb;
-    vec3 baseCol = mix(darkInk, lightInk, u_lightMode);
+    if (logoAlpha < 0.01) {
+      discard;
+    }
 
-    // Subtle brand orange emphasis on cursor proximity
-    vec3 brandOrange = vec3(0.957, 0.467, 0.129);
-    float activeBoost = clamp(v_energy * 0.72 + u_dissolve * 0.45, 0.0, 1.0);
-    vec3 finalCol = mix(baseCol, brandOrange, activeBoost * 0.72);
 
-    gl_FragColor = vec4(finalCol, alpha);
+    /*
+     * Pixel-cell dissolve.
+     */
+    float cell =
+      hash21(
+        floor(
+          v_uv * 220.0
+        )
+      );
+
+    float threshold =
+      mix(
+        -0.22,
+        1.08,
+        u_dissolve
+      );
+
+    float dissolveMask =
+      u_dissolve <= 0.001
+        ? 1.0
+        : (
+          1.0 -
+          smoothstep(
+            cell - 0.14,
+            cell + 0.06,
+            threshold
+          )
+        );
+
+
+    float alpha =
+      logoAlpha *
+      dissolveMask *
+      u_fade;
+
+
+    if (alpha < 0.01) {
+      discard;
+    }
+
+
+    /*
+     * Adaptive logo ink.
+     */
+    vec3 lightInk =
+      vec3(
+        0.067,
+        0.067,
+        0.067
+      );
+
+    vec3 darkInk =
+      tex.rgb;
+
+    vec3 baseCol =
+      mix(
+        darkInk,
+        lightInk,
+        u_lightMode
+      );
+
+
+    /*
+     * Vista orange interaction energy.
+     */
+    vec3 brandOrange =
+      vec3(
+        0.957,
+        0.467,
+        0.129
+      );
+
+    float activeBoost =
+      clamp(
+        v_energy * 0.72 +
+        u_dissolve * 0.42,
+        0.0,
+        1.0
+      );
+
+    vec3 finalCol =
+      mix(
+        baseCol,
+        brandOrange,
+        activeBoost * 0.7
+      );
+
+
+    gl_FragColor =
+      vec4(
+        finalCol,
+        alpha
+      );
   }
 `
 
-function compileShader(gl, type, source) {
-  const shader = gl.createShader(type)
-  if (!shader) return null
-  gl.shaderSource(shader, source)
-  gl.compileShader(shader)
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    gl.deleteShader(shader)
+
+/* ==========================================================================
+   PARTICLES — VERTEX SHADER
+   ========================================================================== */
+
+const PARTICLE_VERTEX_SRC = `
+  attribute vec2 a_pos;
+  attribute float a_size;
+  attribute float a_alpha;
+  attribute float a_colorMode;
+
+  uniform vec2 u_canvasSize;
+  uniform vec2 u_centerOffset;
+  uniform float u_dpr;
+
+  varying float v_alpha;
+  varying float v_colorMode;
+
+
+  void main() {
+    vec2 screenPosition =
+      u_centerOffset +
+      a_pos;
+
+
+    vec2 clip =
+      vec2(
+        (
+          screenPosition.x /
+          u_canvasSize.x
+        ) * 2.0 - 1.0,
+
+        1.0 -
+        (
+          screenPosition.y /
+          u_canvasSize.y
+        ) * 2.0
+      );
+
+
+    gl_Position =
+      vec4(
+        clip,
+        0.0,
+        1.0
+      );
+
+
+    gl_PointSize =
+      a_size *
+      u_dpr;
+
+
+    v_alpha =
+      a_alpha;
+
+    v_colorMode =
+      a_colorMode;
+  }
+`
+
+
+/* ==========================================================================
+   PARTICLES — FRAGMENT SHADER
+   ========================================================================== */
+
+const PARTICLE_FRAGMENT_SRC = `
+  precision mediump float;
+
+  varying float v_alpha;
+  varying float v_colorMode;
+
+
+  void main() {
+    vec2 point =
+      gl_PointCoord -
+      vec2(0.5);
+
+
+    float distanceFromCenter =
+      length(point);
+
+
+    if (distanceFromCenter > 0.5) {
+      discard;
+    }
+
+
+    /*
+     * Soft circular particle.
+     */
+    float edge =
+      1.0 -
+      smoothstep(
+        0.16,
+        0.5,
+        distanceFromCenter
+      );
+
+
+    vec3 charcoal =
+      vec3(
+        0.067,
+        0.067,
+        0.067
+      );
+
+
+    vec3 orange =
+      vec3(
+        0.957,
+        0.467,
+        0.129
+      );
+
+
+    vec3 softGrey =
+      vec3(
+        0.48,
+        0.48,
+        0.48
+      );
+
+
+    vec3 color =
+      charcoal;
+
+
+    if (v_colorMode > 1.5) {
+      color =
+        softGrey;
+    } else if (v_colorMode > 0.5) {
+      color =
+        orange;
+    }
+
+
+    gl_FragColor =
+      vec4(
+        color,
+        v_alpha * edge
+      );
+  }
+`
+
+
+/* ==========================================================================
+   WEBGL HELPERS
+   ========================================================================== */
+
+function compileShader(
+  gl,
+  type,
+  source
+) {
+  const shader =
+    gl.createShader(type)
+
+  if (!shader) {
     return null
   }
+
+
+  gl.shaderSource(
+    shader,
+    source
+  )
+
+
+  gl.compileShader(
+    shader
+  )
+
+
+  if (
+    !gl.getShaderParameter(
+      shader,
+      gl.COMPILE_STATUS
+    )
+  ) {
+    console.error(
+      'VT shader error:',
+      gl.getShaderInfoLog(shader)
+    )
+
+    gl.deleteShader(
+      shader
+    )
+
+    return null
+  }
+
+
   return shader
 }
 
-function createProgram(gl, vsSrc, fsSrc) {
-  const vs = compileShader(gl, gl.VERTEX_SHADER, vsSrc)
-  const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSrc)
-  if (!vs || !fs) return null
-  const prog = gl.createProgram()
-  if (!prog) return null
-  gl.attachShader(prog, vs)
-  gl.attachShader(prog, fs)
-  gl.linkProgram(prog)
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    gl.deleteProgram(prog)
+
+function createProgram(
+  gl,
+  vertexSource,
+  fragmentSource
+) {
+  const vertexShader =
+    compileShader(
+      gl,
+      gl.VERTEX_SHADER,
+      vertexSource
+    )
+
+
+  const fragmentShader =
+    compileShader(
+      gl,
+      gl.FRAGMENT_SHADER,
+      fragmentSource
+    )
+
+
+  if (
+    !vertexShader ||
+    !fragmentShader
+  ) {
     return null
   }
-  return prog
+
+
+  const program =
+    gl.createProgram()
+
+
+  if (!program) {
+    return null
+  }
+
+
+  gl.attachShader(
+    program,
+    vertexShader
+  )
+
+
+  gl.attachShader(
+    program,
+    fragmentShader
+  )
+
+
+  gl.linkProgram(
+    program
+  )
+
+
+  if (
+    !gl.getProgramParameter(
+      program,
+      gl.LINK_STATUS
+    )
+  ) {
+    console.error(
+      'VT WebGL link error:',
+      gl.getProgramInfoLog(program)
+    )
+
+    gl.deleteProgram(
+      program
+    )
+
+    return null
+  }
+
+
+  gl.deleteShader(
+    vertexShader
+  )
+
+  gl.deleteShader(
+    fragmentShader
+  )
+
+
+  return program
 }
 
-function clamp(val, min, max) {
-  return Math.max(min, Math.min(max, val))
+
+function clamp(
+  value,
+  min,
+  max
+) {
+  return Math.max(
+    min,
+    Math.min(
+      max,
+      value
+    )
+  )
 }
 
-function smoothstep(edge0, edge1, x) {
-  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1)
-  return t * t * (3 - 2 * t)
+
+function smoothstep(
+  edge0,
+  edge1,
+  value
+) {
+  if (edge0 === edge1) {
+    return value < edge0
+      ? 0
+      : 1
+  }
+
+
+  const t =
+    clamp(
+      (
+        value -
+        edge0
+      ) /
+      (
+        edge1 -
+        edge0
+      ),
+      0,
+      1
+    )
+
+
+  return (
+    t *
+    t *
+    (
+      3 -
+      2 * t
+    )
+  )
 }
+
+
+/* ==========================================================================
+   COMPONENT
+   ========================================================================== */
 
 export default function InteractiveVTLogo({
   pointerStateRef,
   scrollProgressRef,
+  revealProgressRef,
+  journeyProgressRef,
+  introTargetRef,
+  heroTargetRef,
+  mode = 'intro',
   tone = 'light',
 }) {
-  const stageRef = useRef(null)
-  const canvasRef = useRef(null)
+  const stageRef =
+    useRef(null)
+
+  const canvasRef =
+    useRef(null)
+
 
   useEffect(() => {
-    const stage = stageRef.current
-    const canvas = canvasRef.current
-    if (!stage || !canvas) return
+    const stage =
+      stageRef.current
 
-    const gl = canvas.getContext('webgl', {
-      alpha: true,
-      antialias: true,
-      premultipliedAlpha: false,
-      preserveDrawingBuffer: true,
-    })
-    if (!gl) return
+    const canvas =
+      canvasRef.current
 
-    const meshProg = createProgram(gl, MESH_VERTEX_SRC, MESH_FRAGMENT_SRC)
-    if (!meshProg) return
 
-    const mesh = buildVTMesh()
-    const numVerts = mesh.vertices.length
-
-    // Interleaved or separate dynamic vertex arrays for WebGL mesh
-    const posArray = new Float32Array(numVerts * 3)
-    const uvArray = new Float32Array(numVerts * 2)
-    const energyArray = new Float32Array(numVerts)
-
-    for (let i = 0; i < numVerts; i++) {
-      uvArray[i * 2] = mesh.vertices[i].texU
-      uvArray[i * 2 + 1] = mesh.vertices[i].texV
+    if (
+      !stage ||
+      !canvas
+    ) {
+      return
     }
 
-    const posBuffer = gl.createBuffer()
-    const uvBuffer = gl.createBuffer()
-    gl.bindBuffer(gl.ARRAY_BUFFER, uvBuffer)
-    gl.bufferData(gl.ARRAY_BUFFER, uvArray, gl.STATIC_DRAW)
 
-    const energyBuffer = gl.createBuffer()
-    const indexBuffer = gl.createBuffer()
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer)
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW)
+    /* ======================================================================
+       WEBGL CONTEXT
+       ====================================================================== */
 
-    // Upload original attached Vista Technologies logo directly as WebGL texture
-    const texture = gl.createTexture()
-    gl.bindTexture(gl.TEXTURE_2D, texture)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    const gl =
+      canvas.getContext(
+        'webgl',
+        {
+          alpha: true,
+          antialias: true,
+          premultipliedAlpha: false,
+          preserveDrawingBuffer: true,
+        }
+      )
 
-    let imageLoaded = false
 
-    const img = new Image()
-    img.onload = () => {
-      gl.bindTexture(gl.TEXTURE_2D, texture)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img)
-      imageLoaded = true
-      if (prefersReducedMotion) {
-        render(performance.now())
+    if (!gl) {
+      return
+    }
+
+
+    /* ======================================================================
+       PROGRAMS
+       ====================================================================== */
+
+    const meshProgram =
+      createProgram(
+        gl,
+        MESH_VERTEX_SRC,
+        MESH_FRAGMENT_SRC
+      )
+
+
+    const particleProgram =
+      createProgram(
+        gl,
+        PARTICLE_VERTEX_SRC,
+        PARTICLE_FRAGMENT_SRC
+      )
+
+
+    if (
+      !meshProgram ||
+      !particleProgram
+    ) {
+      return
+    }
+
+
+    /* ======================================================================
+       VT MESH
+       ====================================================================== */
+
+    const mesh =
+      buildVTMesh()
+
+
+    const numVertices =
+      mesh.vertices.length
+
+
+    const positionArray =
+      new Float32Array(
+        numVertices * 3
+      )
+
+
+    const uvArray =
+      new Float32Array(
+        numVertices * 2
+      )
+
+
+    const energyArray =
+      new Float32Array(
+        numVertices
+      )
+
+
+    for (
+      let index = 0;
+      index < numVertices;
+      index++
+    ) {
+      uvArray[
+        index * 2
+      ] =
+        mesh.vertices[
+          index
+        ].texU
+
+
+      uvArray[
+        index * 2 + 1
+      ] =
+        mesh.vertices[
+          index
+        ].texV
+    }
+
+
+    /* ======================================================================
+       MESH BUFFERS
+       ====================================================================== */
+
+    const positionBuffer =
+      gl.createBuffer()
+
+
+    const uvBuffer =
+      gl.createBuffer()
+
+
+    const energyBuffer =
+      gl.createBuffer()
+
+
+    const indexBuffer =
+      gl.createBuffer()
+
+
+    gl.bindBuffer(
+      gl.ARRAY_BUFFER,
+      uvBuffer
+    )
+
+
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      uvArray,
+      gl.STATIC_DRAW
+    )
+
+
+    gl.bindBuffer(
+      gl.ELEMENT_ARRAY_BUFFER,
+      indexBuffer
+    )
+
+
+    gl.bufferData(
+      gl.ELEMENT_ARRAY_BUFFER,
+      mesh.indices,
+      gl.STATIC_DRAW
+    )
+
+
+    /* ======================================================================
+       PARTICLE BUFFERS
+       ====================================================================== */
+
+    const particlePositionBuffer =
+      gl.createBuffer()
+
+
+    const particleSizeBuffer =
+      gl.createBuffer()
+
+
+    const particleAlphaBuffer =
+      gl.createBuffer()
+
+
+    const particleColorBuffer =
+      gl.createBuffer()
+
+
+    let particles = []
+
+
+    let particlePositionArray =
+      new Float32Array(0)
+
+
+    let particleSizeArray =
+      new Float32Array(0)
+
+
+    let particleAlphaArray =
+      new Float32Array(0)
+
+
+    let particleColorArray =
+      new Float32Array(0)
+
+
+    /* ======================================================================
+       TEXTURE
+       ====================================================================== */
+
+    const texture =
+      gl.createTexture()
+
+
+    gl.bindTexture(
+      gl.TEXTURE_2D,
+      texture
+    )
+
+
+    gl.texParameteri(
+      gl.TEXTURE_2D,
+      gl.TEXTURE_WRAP_S,
+      gl.CLAMP_TO_EDGE
+    )
+
+
+    gl.texParameteri(
+      gl.TEXTURE_2D,
+      gl.TEXTURE_WRAP_T,
+      gl.CLAMP_TO_EDGE
+    )
+
+
+    gl.texParameteri(
+      gl.TEXTURE_2D,
+      gl.TEXTURE_MIN_FILTER,
+      gl.LINEAR
+    )
+
+
+    gl.texParameteri(
+      gl.TEXTURE_2D,
+      gl.TEXTURE_MAG_FILTER,
+      gl.LINEAR
+    )
+
+
+    let imageLoaded =
+      false
+
+
+    /* ======================================================================
+       REDUCED MOTION
+       ====================================================================== */
+
+    const motionQuery =
+      window.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+      )
+
+
+    let prefersReducedMotion =
+      motionQuery.matches
+
+
+    /* ======================================================================
+       RUNTIME STATE
+       ====================================================================== */
+
+    let stageWidth =
+      420
+
+
+    let stageHeight =
+      282
+
+
+    let canvasWidth =
+      420
+
+
+    let canvasHeight =
+      282
+
+
+    let dpr =
+      Math.min(
+        window.devicePixelRatio ||
+        1,
+        2
+      )
+
+
+    let animationFrameId =
+      null
+
+
+    let rotationX =
+      0
+
+
+    let rotationY =
+      0
+
+
+    let smoothedScrollProgress =
+      0
+
+
+    let smoothedRevealProgress =
+      mode === 'hero'
+        ? 0
+        : 1
+
+
+    let smoothedJourneyProgress =
+      0
+
+
+    let lastTime =
+      performance.now()
+
+
+    /* ======================================================================
+       ORIGINAL VT SPRING STATE
+       ====================================================================== */
+
+    const vertexState =
+      mesh.vertices.map(
+        (
+          vertex,
+          index
+        ) => ({
+          ...vertex,
+
+          ox: 0,
+          oy: 0,
+          oz: 0,
+
+          vx: 0,
+          vy: 0,
+          vz: 0,
+
+          energy: 0,
+
+          phase:
+            index * 0.43,
+        })
+      )
+
+
+    /* ======================================================================
+       DIMENSIONS
+       ====================================================================== */
+
+    const updateDimensions =
+      () => {
+        const stageRect =
+          stage.getBoundingClientRect()
+
+
+        const canvasRect =
+          canvas.getBoundingClientRect()
+
+
+        stageWidth =
+          Math.max(
+            180,
+            stage.offsetWidth ||
+            stageRect.width ||
+            420
+          )
+
+
+        stageHeight =
+          Math.max(
+            120,
+            stage.offsetHeight ||
+            stageRect.height ||
+            282
+          )
+
+
+        canvasWidth =
+          Math.max(
+            180,
+            canvas.offsetWidth ||
+            canvasRect.width ||
+            stageWidth
+          )
+
+
+        canvasHeight =
+          Math.max(
+            120,
+            canvas.offsetHeight ||
+            canvasRect.height ||
+            stageHeight
+          )
+
+
+        dpr =
+          Math.min(
+            window.devicePixelRatio ||
+            1,
+            2
+          )
+
+
+        canvas.width =
+          Math.floor(
+            canvasWidth * dpr
+          )
+
+
+        canvas.height =
+          Math.floor(
+            canvasHeight * dpr
+          )
+
+
+        gl.viewport(
+          0,
+          0,
+          canvas.width,
+          canvas.height
+        )
+      }
+
+
+    /* ======================================================================
+       MESH LOCATIONS
+       ====================================================================== */
+
+    const meshLocations = {
+      position:
+        gl.getAttribLocation(
+          meshProgram,
+          'a_pos'
+        ),
+
+      uv:
+        gl.getAttribLocation(
+          meshProgram,
+          'a_uv'
+        ),
+
+      energy:
+        gl.getAttribLocation(
+          meshProgram,
+          'a_energy'
+        ),
+
+      canvasSize:
+        gl.getUniformLocation(
+          meshProgram,
+          'u_canvasSize'
+        ),
+
+      centerOffset:
+        gl.getUniformLocation(
+          meshProgram,
+          'u_centerOffset'
+        ),
+
+      rotationX:
+        gl.getUniformLocation(
+          meshProgram,
+          'u_rotX'
+        ),
+
+      rotationY:
+        gl.getUniformLocation(
+          meshProgram,
+          'u_rotY'
+        ),
+
+      focal:
+        gl.getUniformLocation(
+          meshProgram,
+          'u_focal'
+        ),
+
+      texture:
+        gl.getUniformLocation(
+          meshProgram,
+          'u_texture'
+        ),
+
+      dissolve:
+        gl.getUniformLocation(
+          meshProgram,
+          'u_dissolve'
+        ),
+
+      fade:
+        gl.getUniformLocation(
+          meshProgram,
+          'u_fade'
+        ),
+
+      lightMode:
+        gl.getUniformLocation(
+          meshProgram,
+          'u_lightMode'
+        ),
+    }
+
+
+    /* ======================================================================
+       PARTICLE LOCATIONS
+       ====================================================================== */
+
+    const particleLocations = {
+      position:
+        gl.getAttribLocation(
+          particleProgram,
+          'a_pos'
+        ),
+
+      size:
+        gl.getAttribLocation(
+          particleProgram,
+          'a_size'
+        ),
+
+      alpha:
+        gl.getAttribLocation(
+          particleProgram,
+          'a_alpha'
+        ),
+
+      colorMode:
+        gl.getAttribLocation(
+          particleProgram,
+          'a_colorMode'
+        ),
+
+      canvasSize:
+        gl.getUniformLocation(
+          particleProgram,
+          'u_canvasSize'
+        ),
+
+      centerOffset:
+        gl.getUniformLocation(
+          particleProgram,
+          'u_centerOffset'
+        ),
+
+      dpr:
+        gl.getUniformLocation(
+          particleProgram,
+          'u_dpr'
+        ),
+    }
+
+
+    /* ======================================================================
+       IMAGE LOAD
+       ====================================================================== */
+
+    const image =
+      new Image()
+
+
+    image.onload = () => {
+      gl.bindTexture(
+        gl.TEXTURE_2D,
+        texture
+      )
+
+
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        image
+      )
+
+
+      /*
+       * Sample the ORIGINAL Vista image.
+       * The particles therefore originate
+       * from the actual VT shape.
+       */
+      particles =
+        sampleLogoParticles(
+          image
+        )
+
+
+      particlePositionArray =
+        new Float32Array(
+          particles.length * 2
+        )
+
+
+      particleSizeArray =
+        new Float32Array(
+          particles.length
+        )
+
+
+      particleAlphaArray =
+        new Float32Array(
+          particles.length
+        )
+
+
+      particleColorArray =
+        new Float32Array(
+          particles.length
+        )
+
+
+      imageLoaded =
+        true
+
+
+      if (
+        prefersReducedMotion
+      ) {
+        render(
+          performance.now()
+        )
       }
     }
-    img.src = vistaLogo
 
-    // Per-vertex spring physics state
-    const vertexState = mesh.vertices.map((v, idx) => ({
-      ...v,
-      ox: 0,
-      oy: 0,
-      oz: 0,
-      vx: 0,
-      vy: 0,
-      vz: 0,
-      energy: 0,
-      phase: idx * 0.43,
-    }))
 
-    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let prefersReducedMotion = motionQuery.matches
+    image.src =
+      vistaLogo
 
-    let stageW = 420
-    let stageH = 282
-    let canvasW = window.innerWidth
-    let canvasH = window.innerHeight
-    let dpr = Math.min(window.devicePixelRatio || 1, 2)
-    let rafId = null
-    let rotX = 0
-    let rotY = 0
-    let smoothedScrollP = 0
-    let lastTime = performance.now()
 
-    const updateDimensions = () => {
-      const sRect = stage.getBoundingClientRect()
-      const cRect = canvas.getBoundingClientRect()
-      stageW = Math.max(180, stage.offsetWidth || sRect.width || 420)
-      stageH = Math.max(120, stage.offsetHeight || sRect.height || 282)
-      canvasW = Math.max(320, canvas.offsetWidth || cRect.width || window.innerWidth)
-      canvasH = Math.max(320, canvas.offsetHeight || cRect.height || window.innerHeight)
-
-      dpr = Math.min(window.devicePixelRatio || 1, 2)
-      canvas.width = Math.floor(canvasW * dpr)
-      canvas.height = Math.floor(canvasH * dpr)
-      gl.viewport(0, 0, canvas.width, canvas.height)
-    }
-
-    const meshLocs = {
-      pos: gl.getAttribLocation(meshProg, 'a_pos'),
-      uv: gl.getAttribLocation(meshProg, 'a_uv'),
-      energy: gl.getAttribLocation(meshProg, 'a_energy'),
-      canvasSize: gl.getUniformLocation(meshProg, 'u_canvasSize'),
-      centerOffset: gl.getUniformLocation(meshProg, 'u_centerOffset'),
-      rotX: gl.getUniformLocation(meshProg, 'u_rotX'),
-      rotY: gl.getUniformLocation(meshProg, 'u_rotY'),
-      focal: gl.getUniformLocation(meshProg, 'u_focal'),
-      texture: gl.getUniformLocation(meshProg, 'u_texture'),
-      dissolve: gl.getUniformLocation(meshProg, 'u_dissolve'),
-      fade: gl.getUniformLocation(meshProg, 'u_fade'),
-      lightMode: gl.getUniformLocation(meshProg, 'u_lightMode'),
-    }
+    /* ======================================================================
+       RENDER
+       ====================================================================== */
 
     const render = (now) => {
-      const dt = Math.min((now - lastTime) / 1000, 0.05)
-      lastTime = now
-      const t = now * 0.001
-      const stepScale = dt * 60
+      const deltaTime =
+        Math.min(
+          (
+            now -
+            lastTime
+          ) /
+          1000,
+          0.05
+        )
 
-      const targetScrollP = clamp(scrollProgressRef?.current ?? 0, 0, 1)
+
+      lastTime =
+        now
+
+
+      const time =
+        now * 0.001
+
+
+      const stepScale =
+        deltaTime * 60
+
+
+      /* --------------------------------------------------------------------
+         PROGRESS + SHARED JOURNEY POSITION
+         -------------------------------------------------------------------- */
+
+      const targetScrollProgress =
+        clamp(
+          scrollProgressRef?.current ?? 0,
+          0,
+          1
+        )
+
+
+      const targetRevealProgress =
+        clamp(
+          revealProgressRef?.current ??
+          (mode === 'hero' ? 0 : 1),
+          0,
+          1
+        )
+
+
+      const targetJourneyProgress =
+        clamp(
+          journeyProgressRef?.current ?? 0,
+          0,
+          1
+        )
+
+
       if (prefersReducedMotion) {
-        smoothedScrollP = targetScrollP
+        smoothedScrollProgress = targetScrollProgress
+        smoothedRevealProgress = targetRevealProgress
+        smoothedJourneyProgress = targetJourneyProgress
       } else {
-        smoothedScrollP += (targetScrollP - smoothedScrollP) * (1 - Math.exp(-15 * dt))
+        const scrollLerp =
+          1 - Math.exp(-14 * deltaTime)
+
+        const revealLerp =
+          1 - Math.exp(-12 * deltaTime)
+
+        const journeyLerp =
+          1 - Math.exp(-10 * deltaTime)
+
+        smoothedScrollProgress +=
+          (targetScrollProgress - smoothedScrollProgress) * scrollLerp
+
+        smoothedRevealProgress +=
+          (targetRevealProgress - smoothedRevealProgress) * revealLerp
+
+        smoothedJourneyProgress +=
+          (targetJourneyProgress - smoothedJourneyProgress) * journeyLerp
       }
-      const p = smoothedScrollP
 
-      const stageRect = stage.getBoundingClientRect()
-      const canvasRect = canvas.getBoundingClientRect()
-      const centerOffsetX = stageRect.left + stageRect.width * 0.5 - canvasRect.left
-      const centerOffsetY = stageRect.top + stageRect.height * 0.5 - canvasRect.top
 
-      const dissolveAmount = smoothstep(0.04, 0.42, p)
-      const logoFade = 1 - smoothstep(0.08, 0.44, p)
+      const scrollP = smoothedScrollProgress
+      const revealP = smoothedRevealProgress
+      const journeyP = smoothedJourneyProgress
 
-      const pointer = pointerStateRef?.current || {
-        active: false,
-        clientX: 0,
-        clientY: 0,
-        normX: 0,
-        normY: 0,
+
+      /* --------------------------------------------------------------------
+         STAGE / TARGET POSITION
+         -------------------------------------------------------------------- */
+
+      const stageRect =
+        stage.getBoundingClientRect()
+
+      const canvasRect =
+        canvas.getBoundingClientRect()
+
+
+      let centerOffsetX =
+        stageRect.left +
+        stageRect.width * 0.5 -
+        canvasRect.left
+
+      let centerOffsetY =
+        stageRect.top +
+        stageRect.height * 0.5 -
+        canvasRect.top
+
+      let visualWidth = stageWidth
+      let visualHeight = stageHeight
+
+
+      /* --------------------------------------------------------------------
+         INTRO / HERO / JOURNEY TIMING
+         -------------------------------------------------------------------- */
+
+      let dissolveAmount = 0
+      let logoFade = 1
+      let particleVisibility = 0
+      let scatterProgress = 0
+      let heroExitFade = 1
+
+
+      if (mode === 'journey') {
+        const introRect =
+          introTargetRef?.current?.getBoundingClientRect()
+
+        const heroRect =
+          heroTargetRef?.current?.getBoundingClientRect()
+
+        const travelProgress =
+          smoothstep(0.28, 0.62, journeyP)
+
+        if (introRect && heroRect) {
+          const introCenterX =
+            introRect.left + introRect.width * 0.5 - canvasRect.left
+
+          const introCenterY =
+            introRect.top + introRect.height * 0.5 - canvasRect.top
+
+          const heroCenterX =
+            heroRect.left + heroRect.width * 0.5 - canvasRect.left
+
+          const heroCenterY =
+            heroRect.top + heroRect.height * 0.5 - canvasRect.top
+
+          centerOffsetX =
+            introCenterX +
+            (heroCenterX - introCenterX) * travelProgress
+
+          centerOffsetY =
+            introCenterY +
+            (heroCenterY - introCenterY) * travelProgress
+
+          visualWidth =
+            introRect.width +
+            (heroRect.width - introRect.width) * travelProgress
+
+          visualHeight =
+            introRect.height +
+            (heroRect.height - introRect.height) * travelProgress
+        }
+
+        const firstDissolve =
+          smoothstep(0.12, 0.30, journeyP)
+
+        const reform =
+          smoothstep(0.54, 0.74, journeyP)
+
+        const secondDissolve =
+          smoothstep(0.86, 0.98, journeyP)
+
+        dissolveAmount =
+          clamp(
+            firstDissolve - reform + secondDissolve,
+            0,
+            1
+          )
+
+        const introLogoFade =
+          1 - smoothstep(0.20, 0.34, journeyP)
+
+        const heroLogoFade =
+          smoothstep(0.58, 0.74, journeyP) *
+          (1 - smoothstep(0.88, 0.99, journeyP))
+
+        logoFade =
+          Math.max(introLogoFade, heroLogoFade)
+
+        const firstParticleWindow =
+          smoothstep(0.13, 0.23, journeyP) *
+          (1 - smoothstep(0.64, 0.78, journeyP))
+
+        const exitParticleWindow =
+          smoothstep(0.85, 0.91, journeyP) *
+          (1 - smoothstep(0.96, 1.0, journeyP))
+
+        particleVisibility =
+          Math.max(firstParticleWindow, exitParticleWindow)
+
+        const firstScatter =
+          smoothstep(0.15, 0.34, journeyP) *
+          (1 - smoothstep(0.50, 0.74, journeyP))
+
+        const exitScatter =
+          smoothstep(0.86, 1.0, journeyP)
+
+        scatterProgress =
+          Math.max(firstScatter, exitScatter)
+
+        heroExitFade =
+          1 - smoothstep(0.88, 1.0, journeyP)
+      } else if (mode === 'hero') {
+        const reformProgress =
+          smoothstep(0.08, 0.76, revealP)
+
+        dissolveAmount =
+          1 - reformProgress
+
+        logoFade =
+          smoothstep(0.16, 0.82, revealP)
+
+        const particleEntrance =
+          smoothstep(0.015, 0.18, revealP)
+
+        const particleExit =
+          1 - smoothstep(0.48, 0.9, revealP)
+
+        particleVisibility =
+          particleEntrance * particleExit
+
+        scatterProgress =
+          1 - smoothstep(0.05, 0.82, revealP)
+
+        heroExitFade =
+          1 - smoothstep(0.52, 0.96, scrollP)
+
+        logoFade *= heroExitFade
+        particleVisibility *= heroExitFade
+      } else {
+        dissolveAmount =
+          smoothstep(0.10, 0.48, scrollP)
+
+        logoFade =
+          1 - smoothstep(0.30, 0.56, scrollP)
+
+        const particleEntrance =
+          smoothstep(0.12, 0.30, scrollP)
+
+        const particleExit =
+          1 - smoothstep(0.74, 0.97, scrollP)
+
+        particleVisibility =
+          particleEntrance * particleExit
+
+        scatterProgress =
+          smoothstep(0.15, 0.82, scrollP)
       }
 
-      const localMouseX = pointer.clientX - (stageRect.left + stageRect.width * 0.5)
-      const localMouseY = pointer.clientY - (stageRect.top + stageRect.height * 0.5)
 
-      const idleTiltY = prefersReducedMotion ? 0 : Math.sin(t * 0.62) * 0.068 * logoFade
-      const idleTiltX = prefersReducedMotion ? 0 : Math.cos(t * 0.48) * 0.046 * logoFade
+      visualWidth =
+        Math.max(180, visualWidth)
 
-      const targetRotY =
-        pointer.active && !prefersReducedMotion
-          ? clamp(pointer.normX * 0.22, -0.24, 0.24) * logoFade + idleTiltY * 0.35
+      visualHeight =
+        Math.max(120, visualHeight)
+
+      /* --------------------------------------------------------------------
+         POINTER
+         -------------------------------------------------------------------- */
+
+      const pointer =
+        pointerStateRef?.current ||
+        {
+          active: false,
+          clientX: 0,
+          clientY: 0,
+          normX: 0,
+          normY: 0,
+        }
+
+
+      const localMouseX =
+        pointer.clientX -
+        (canvasRect.left + centerOffsetX)
+
+
+      const localMouseY =
+        pointer.clientY -
+        (canvasRect.top + centerOffsetY)
+
+
+      /*
+       * Pointer interaction should become
+       * available once the hero VT has
+       * substantially reformed.
+       */
+      const interactionStrength =
+        mode === 'journey'
+          ? (
+            (1 - smoothstep(0.16, 0.30, journeyP)) +
+            smoothstep(0.70, 0.80, journeyP) *
+            (1 - smoothstep(0.86, 0.96, journeyP))
+          )
+          : mode === 'hero'
+            ? smoothstep(0.52, 0.86, revealP) * heroExitFade
+            : 1 - smoothstep(0.18, 0.44, scrollP)
+
+
+      /* --------------------------------------------------------------------
+         IDLE TILT
+         -------------------------------------------------------------------- */
+
+      const idleTiltY =
+        prefersReducedMotion
+          ? 0
+          : Math.sin(
+            time * 0.62
+          ) *
+          0.068 *
+          logoFade
+
+
+      const idleTiltX =
+        prefersReducedMotion
+          ? 0
+          : Math.cos(
+            time * 0.48
+          ) *
+          0.046 *
+          logoFade
+
+
+      const targetRotationY =
+        pointer.active &&
+          !prefersReducedMotion
+          ? clamp(
+            pointer.normX * 0.22,
+            -0.24,
+            0.24
+          ) *
+          interactionStrength +
+          idleTiltY * 0.35
           : idleTiltY
-      const targetRotX =
-        pointer.active && !prefersReducedMotion
-          ? clamp(-pointer.normY * 0.17, -0.19, 0.19) * logoFade + idleTiltX * 0.35
+
+
+      const targetRotationX =
+        pointer.active &&
+          !prefersReducedMotion
+          ? clamp(
+            -pointer.normY * 0.17,
+            -0.19,
+            0.19
+          ) *
+          interactionStrength +
+          idleTiltX * 0.35
           : idleTiltX
 
-      const tiltLerp = 1 - Math.exp(-5.5 * dt)
-      rotX += (targetRotX - rotX) * tiltLerp
-      rotY += (targetRotY - rotY) * tiltLerp
 
-      const influenceRadius = stageW * 0.46
-      const maxPull = stageW * 0.055
+      const tiltLerp =
+        1 -
+        Math.exp(
+          -5.5 *
+          deltaTime
+        )
 
-      // Update 3D spring displacement for every VT node vertex
-      for (let i = 0; i < numVerts; i++) {
-        const v = vertexState[i]
-        const bx = (v.u - 0.5) * stageW
-        const by = (v.v - 0.5) * stageH
-        const bz = (v.z / 40) * (stageW * 0.052)
 
-        let targetOx = 0
-        let targetOy = 0
-        let targetOz = 0
-        let targetEnergy = 0
+      rotationX +=
+        (
+          targetRotationX -
+          rotationX
+        ) *
+        tiltLerp
 
-        if (v.isNode) {
-          const idleZ = prefersReducedMotion
-            ? 0
-            : Math.sin(t * 1.35 + v.phase) * (stageW * 0.008)
-          const idleY = prefersReducedMotion
-            ? 0
-            : Math.cos(t * 0.95 + v.phase) * (stageW * 0.0025)
 
-          targetOy = idleY
-          targetOz = idleZ
+      rotationY +=
+        (
+          targetRotationY -
+          rotationY
+        ) *
+        tiltLerp
 
-          if (pointer.active && !prefersReducedMotion && p < 0.28) {
-            const dx = localMouseX - bx
-            const dy = localMouseY - by
-            const dist = Math.hypot(dx, dy)
 
-            if (dist < influenceRadius) {
-              const falloff = Math.pow(1 - dist / influenceRadius, 1.65) * logoFade
-              targetEnergy = falloff
-              const invDist = dist > 1 ? 1 / dist : 0
-              targetOx = dx * invDist * maxPull * falloff
-              targetOy += dy * invDist * maxPull * falloff
-              targetOz += falloff * (stageW * 0.072)
+      /* --------------------------------------------------------------------
+         VT SPRING PHYSICS
+         -------------------------------------------------------------------- */
+
+      const influenceRadius =
+        visualWidth * 0.46
+
+
+      const maxPull =
+        visualWidth * 0.055
+
+
+      for (
+        let index = 0;
+        index < numVertices;
+        index++
+      ) {
+        const vertex =
+          vertexState[
+          index
+          ]
+
+
+        const baseX =
+          (
+            vertex.u -
+            0.5
+          ) *
+          visualWidth
+
+
+        const baseY =
+          (
+            vertex.v -
+            0.5
+          ) *
+          visualHeight
+
+
+        const baseZ =
+          (
+            vertex.z /
+            40
+          ) *
+          (
+            visualWidth *
+            0.052
+          )
+
+
+        let targetOffsetX =
+          0
+
+
+        let targetOffsetY =
+          0
+
+
+        let targetOffsetZ =
+          0
+
+
+        let targetEnergy =
+          0
+
+
+        if (
+          vertex.isNode
+        ) {
+          const idleZ =
+            prefersReducedMotion
+              ? 0
+              : Math.sin(
+                time * 1.35 +
+                vertex.phase
+              ) *
+              (
+                visualWidth *
+                0.008
+              )
+
+
+          const idleY =
+            prefersReducedMotion
+              ? 0
+              : Math.cos(
+                time * 0.95 +
+                vertex.phase
+              ) *
+              (
+                visualWidth *
+                0.0025
+              )
+
+
+          targetOffsetY =
+            idleY
+
+
+          targetOffsetZ =
+            idleZ
+
+
+          if (
+            pointer.active &&
+            !prefersReducedMotion &&
+            interactionStrength > 0.01
+          ) {
+            const dx =
+              localMouseX -
+              baseX
+
+
+            const dy =
+              localMouseY -
+              baseY
+
+
+            const distance =
+              Math.hypot(
+                dx,
+                dy
+              )
+
+
+            if (
+              distance <
+              influenceRadius
+            ) {
+              const falloff =
+                Math.pow(
+                  1 -
+                  distance /
+                  influenceRadius,
+                  1.65
+                ) *
+                interactionStrength *
+                logoFade
+
+
+              targetEnergy =
+                falloff
+
+
+              const inverseDistance =
+                distance > 1
+                  ? 1 / distance
+                  : 0
+
+
+              targetOffsetX =
+                dx *
+                inverseDistance *
+                maxPull *
+                falloff
+
+
+              targetOffsetY +=
+                dy *
+                inverseDistance *
+                maxPull *
+                falloff
+
+
+              targetOffsetZ +=
+                falloff *
+                (
+                  visualWidth *
+                  0.072
+                )
             }
           }
         }
 
-        const springK = 0.095 * stepScale
-        const damping = Math.pow(0.82, stepScale)
 
-        v.vx = (v.vx + (targetOx - v.ox) * springK) * damping
-        v.vy = (v.vy + (targetOy - v.oy) * springK) * damping
-        v.vz = (v.vz + (targetOz - v.oz) * springK) * damping
+        const springK =
+          0.095 *
+          stepScale
 
-        v.ox += v.vx
-        v.oy += v.vy
-        v.oz += v.vz
-        v.energy += (targetEnergy - v.energy) * (1 - Math.exp(-9 * dt))
 
-        posArray[i * 3] = bx + v.ox
-        posArray[i * 3 + 1] = by + v.oy
-        posArray[i * 3 + 2] = bz + v.oz
-        energyArray[i] = v.energy
+        const damping =
+          Math.pow(
+            0.82,
+            stepScale
+          )
+
+
+        vertex.vx =
+          (
+            vertex.vx +
+            (
+              targetOffsetX -
+              vertex.ox
+            ) *
+            springK
+          ) *
+          damping
+
+
+        vertex.vy =
+          (
+            vertex.vy +
+            (
+              targetOffsetY -
+              vertex.oy
+            ) *
+            springK
+          ) *
+          damping
+
+
+        vertex.vz =
+          (
+            vertex.vz +
+            (
+              targetOffsetZ -
+              vertex.oz
+            ) *
+            springK
+          ) *
+          damping
+
+
+        vertex.ox +=
+          vertex.vx
+
+
+        vertex.oy +=
+          vertex.vy
+
+
+        vertex.oz +=
+          vertex.vz
+
+
+        vertex.energy +=
+          (
+            targetEnergy -
+            vertex.energy
+          ) *
+          (
+            1 -
+            Math.exp(
+              -9 *
+              deltaTime
+            )
+          )
+
+
+        positionArray[
+          index * 3
+        ] =
+          baseX +
+          vertex.ox
+
+
+        positionArray[
+          index * 3 + 1
+        ] =
+          baseY +
+          vertex.oy
+
+
+        positionArray[
+          index * 3 + 2
+        ] =
+          baseZ +
+          vertex.oz
+
+
+        energyArray[
+          index
+        ] =
+          vertex.energy
       }
 
-      gl.clearColor(0, 0, 0, 0)
-      gl.clear(gl.COLOR_BUFFER_BIT)
-      gl.enable(gl.BLEND)
 
-      // PASS 1: Render the ONE original vista-logo.jpg 3D textured mesh
-      if (imageLoaded && logoFade > 0.01) {
-        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
-        gl.useProgram(meshProg)
+      /* --------------------------------------------------------------------
+         PARTICLE MOTION
+         -------------------------------------------------------------------- */
 
-        gl.bindBuffer(gl.ARRAY_BUFFER, posBuffer)
-        gl.bufferData(gl.ARRAY_BUFFER, posArray, gl.DYNAMIC_DRAW)
-        gl.enableVertexAttribArray(meshLocs.pos)
-        gl.vertexAttribPointer(meshLocs.pos, 3, gl.FLOAT, false, 0, 0)
+      if (
+        particles.length > 0
+      ) {
+        for (
+          let index = 0;
+          index < particles.length;
+          index++
+        ) {
+          const particle =
+            particles[
+            index
+            ]
 
-        gl.bindBuffer(gl.ARRAY_BUFFER, uvBuffer)
-        gl.enableVertexAttribArray(meshLocs.uv)
-        gl.vertexAttribPointer(meshLocs.uv, 2, gl.FLOAT, false, 0, 0)
 
-        gl.bindBuffer(gl.ARRAY_BUFFER, energyBuffer)
-        gl.bufferData(gl.ARRAY_BUFFER, energyArray, gl.DYNAMIC_DRAW)
-        gl.enableVertexAttribArray(meshLocs.energy)
-        gl.vertexAttribPointer(meshLocs.energy, 1, gl.FLOAT, false, 0, 0)
+          /*
+           * Source position.
+           */
+          const baseX =
+            (
+              particle.u -
+              0.5
+            ) *
+            visualWidth *
+            0.94
 
-        gl.activeTexture(gl.TEXTURE0)
-        gl.bindTexture(gl.TEXTURE_2D, texture)
-        gl.uniform1i(meshLocs.texture, 0)
-        gl.uniform2f(meshLocs.canvasSize, canvasW, canvasH)
-        gl.uniform2f(meshLocs.centerOffset, centerOffsetX, centerOffsetY)
-        gl.uniform1f(meshLocs.rotX, rotX)
-        gl.uniform1f(meshLocs.rotY, rotY)
-        gl.uniform1f(meshLocs.focal, stageW * 2.15)
-        gl.uniform1f(meshLocs.dissolve, dissolveAmount)
-        gl.uniform1f(meshLocs.fade, logoFade)
-        gl.uniform1f(meshLocs.lightMode, tone === 'light' ? 1.0 : 0.0)
 
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer)
-        gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_SHORT, 0)
+          const baseY =
+            (
+              particle.v -
+              0.5
+            ) *
+            visualHeight *
+            0.94
 
-        gl.disableVertexAttribArray(meshLocs.pos)
-        gl.disableVertexAttribArray(meshLocs.uv)
-        gl.disableVertexAttribArray(meshLocs.energy)
+
+          /*
+           * Each particle receives a
+           * slightly delayed movement.
+           */
+          const delayedScatter =
+            smoothstep(
+              particle.delay,
+              Math.min(
+                1,
+                particle.delay +
+                0.62
+              ),
+              scatterProgress
+            )
+
+
+          /*
+           * Strong horizontal split.
+           */
+          const horizontalTravel =
+            particle.dirX *
+            visualWidth *
+            0.54 *
+            particle.speedMult *
+            delayedScatter
+
+
+          /*
+           * Organic vertical separation.
+           */
+          const verticalTravel =
+            particle.driftY *
+            visualHeight *
+            0.82 *
+            delayedScatter
+
+
+          /*
+           * Small depth-like curve.
+           */
+          const curve =
+            Math.sin(
+              delayedScatter *
+              Math.PI
+            ) *
+            particle.driftY *
+            28
+
+
+          /*
+           * Micro floating movement.
+           */
+          const floatX =
+            prefersReducedMotion
+              ? 0
+              : Math.sin(
+                time * 1.8 +
+                particle.phase
+              ) *
+              2.4 *
+              particleVisibility
+
+
+          const floatY =
+            prefersReducedMotion
+              ? 0
+              : Math.cos(
+                time * 1.45 +
+                particle.phase
+              ) *
+              3 *
+              particleVisibility
+
+
+          particlePositionArray[
+            index * 2
+          ] =
+            baseX +
+            horizontalTravel +
+            floatX
+
+
+          particlePositionArray[
+            index * 2 + 1
+          ] =
+            baseY +
+            verticalTravel +
+            curve +
+            floatY
+
+
+          /*
+           * Slight particle compression
+           * while reforming.
+           */
+          const sizeBoost =
+            mode === 'hero'
+              ? (
+                0.9 +
+                scatterProgress *
+                0.22
+              )
+              : (
+                0.88 +
+                particleVisibility *
+                0.28
+              )
+
+
+          particleSizeArray[
+            index
+          ] =
+            particle.size *
+            sizeBoost
+
+
+          const travelFade =
+            1 -
+            delayedScatter *
+            0.18
+
+
+          particleAlphaArray[
+            index
+          ] =
+            particle.baseAlpha *
+            particleVisibility *
+            travelFade
+
+
+          /*
+           * Existing 0 / 1 / 2 values:
+           *
+           * 0 = charcoal
+           * 1 = Vista orange
+           * 2 = soft grey
+           */
+          particleColorArray[
+            index
+          ] =
+            particle.colorMode
+        }
       }
 
-      if (!prefersReducedMotion) {
-        rafId = window.requestAnimationFrame(render)
+
+      /* --------------------------------------------------------------------
+         CLEAR FRAME
+         -------------------------------------------------------------------- */
+
+      gl.clearColor(
+        0,
+        0,
+        0,
+        0
+      )
+
+
+      gl.clear(
+        gl.COLOR_BUFFER_BIT
+      )
+
+
+      gl.enable(
+        gl.BLEND
+      )
+
+
+      /* ====================================================================
+         PASS 1 — ORIGINAL TEXTURED VT
+         ==================================================================== */
+
+      if (
+        imageLoaded &&
+        logoFade > 0.005
+      ) {
+        gl.blendFunc(
+          gl.SRC_ALPHA,
+          gl.ONE_MINUS_SRC_ALPHA
+        )
+
+
+        gl.useProgram(
+          meshProgram
+        )
+
+
+        /* Position */
+
+        gl.bindBuffer(
+          gl.ARRAY_BUFFER,
+          positionBuffer
+        )
+
+
+        gl.bufferData(
+          gl.ARRAY_BUFFER,
+          positionArray,
+          gl.DYNAMIC_DRAW
+        )
+
+
+        gl.enableVertexAttribArray(
+          meshLocations.position
+        )
+
+
+        gl.vertexAttribPointer(
+          meshLocations.position,
+          3,
+          gl.FLOAT,
+          false,
+          0,
+          0
+        )
+
+
+        /* UV */
+
+        gl.bindBuffer(
+          gl.ARRAY_BUFFER,
+          uvBuffer
+        )
+
+
+        gl.enableVertexAttribArray(
+          meshLocations.uv
+        )
+
+
+        gl.vertexAttribPointer(
+          meshLocations.uv,
+          2,
+          gl.FLOAT,
+          false,
+          0,
+          0
+        )
+
+
+        /* Energy */
+
+        gl.bindBuffer(
+          gl.ARRAY_BUFFER,
+          energyBuffer
+        )
+
+
+        gl.bufferData(
+          gl.ARRAY_BUFFER,
+          energyArray,
+          gl.DYNAMIC_DRAW
+        )
+
+
+        gl.enableVertexAttribArray(
+          meshLocations.energy
+        )
+
+
+        gl.vertexAttribPointer(
+          meshLocations.energy,
+          1,
+          gl.FLOAT,
+          false,
+          0,
+          0
+        )
+
+
+        /* Texture */
+
+        gl.activeTexture(
+          gl.TEXTURE0
+        )
+
+
+        gl.bindTexture(
+          gl.TEXTURE_2D,
+          texture
+        )
+
+
+        gl.uniform1i(
+          meshLocations.texture,
+          0
+        )
+
+
+        /* Uniforms */
+
+        gl.uniform2f(
+          meshLocations.canvasSize,
+          canvasWidth,
+          canvasHeight
+        )
+
+
+        gl.uniform2f(
+          meshLocations.centerOffset,
+          centerOffsetX,
+          centerOffsetY
+        )
+
+
+        gl.uniform1f(
+          meshLocations.rotationX,
+          rotationX
+        )
+
+
+        gl.uniform1f(
+          meshLocations.rotationY,
+          rotationY
+        )
+
+
+        gl.uniform1f(
+          meshLocations.focal,
+          visualWidth * 2.15
+        )
+
+
+        gl.uniform1f(
+          meshLocations.dissolve,
+          dissolveAmount
+        )
+
+
+        gl.uniform1f(
+          meshLocations.fade,
+          logoFade
+        )
+
+
+        gl.uniform1f(
+          meshLocations.lightMode,
+          tone === 'light'
+            ? 1
+            : 0
+        )
+
+
+        /* Draw */
+
+        gl.bindBuffer(
+          gl.ELEMENT_ARRAY_BUFFER,
+          indexBuffer
+        )
+
+
+        gl.drawElements(
+          gl.TRIANGLES,
+          mesh.indices.length,
+          gl.UNSIGNED_SHORT,
+          0
+        )
+
+
+        gl.disableVertexAttribArray(
+          meshLocations.position
+        )
+
+
+        gl.disableVertexAttribArray(
+          meshLocations.uv
+        )
+
+
+        gl.disableVertexAttribArray(
+          meshLocations.energy
+        )
+      }
+
+
+      /* ====================================================================
+         PASS 2 — PARTICLE SYSTEM
+         ==================================================================== */
+
+      if (
+        imageLoaded &&
+        particles.length > 0 &&
+        particleVisibility > 0.005
+      ) {
+        gl.blendFunc(
+          gl.SRC_ALPHA,
+          gl.ONE_MINUS_SRC_ALPHA
+        )
+
+
+        gl.useProgram(
+          particleProgram
+        )
+
+
+        /* Position */
+
+        gl.bindBuffer(
+          gl.ARRAY_BUFFER,
+          particlePositionBuffer
+        )
+
+
+        gl.bufferData(
+          gl.ARRAY_BUFFER,
+          particlePositionArray,
+          gl.DYNAMIC_DRAW
+        )
+
+
+        gl.enableVertexAttribArray(
+          particleLocations.position
+        )
+
+
+        gl.vertexAttribPointer(
+          particleLocations.position,
+          2,
+          gl.FLOAT,
+          false,
+          0,
+          0
+        )
+
+
+        /* Size */
+
+        gl.bindBuffer(
+          gl.ARRAY_BUFFER,
+          particleSizeBuffer
+        )
+
+
+        gl.bufferData(
+          gl.ARRAY_BUFFER,
+          particleSizeArray,
+          gl.DYNAMIC_DRAW
+        )
+
+
+        gl.enableVertexAttribArray(
+          particleLocations.size
+        )
+
+
+        gl.vertexAttribPointer(
+          particleLocations.size,
+          1,
+          gl.FLOAT,
+          false,
+          0,
+          0
+        )
+
+
+        /* Alpha */
+
+        gl.bindBuffer(
+          gl.ARRAY_BUFFER,
+          particleAlphaBuffer
+        )
+
+
+        gl.bufferData(
+          gl.ARRAY_BUFFER,
+          particleAlphaArray,
+          gl.DYNAMIC_DRAW
+        )
+
+
+        gl.enableVertexAttribArray(
+          particleLocations.alpha
+        )
+
+
+        gl.vertexAttribPointer(
+          particleLocations.alpha,
+          1,
+          gl.FLOAT,
+          false,
+          0,
+          0
+        )
+
+
+        /* Color */
+
+        gl.bindBuffer(
+          gl.ARRAY_BUFFER,
+          particleColorBuffer
+        )
+
+
+        gl.bufferData(
+          gl.ARRAY_BUFFER,
+          particleColorArray,
+          gl.DYNAMIC_DRAW
+        )
+
+
+        gl.enableVertexAttribArray(
+          particleLocations.colorMode
+        )
+
+
+        gl.vertexAttribPointer(
+          particleLocations.colorMode,
+          1,
+          gl.FLOAT,
+          false,
+          0,
+          0
+        )
+
+
+        /* Uniforms */
+
+        gl.uniform2f(
+          particleLocations.canvasSize,
+          canvasWidth,
+          canvasHeight
+        )
+
+
+        gl.uniform2f(
+          particleLocations.centerOffset,
+          centerOffsetX,
+          centerOffsetY
+        )
+
+
+        gl.uniform1f(
+          particleLocations.dpr,
+          dpr
+        )
+
+
+        /* Draw */
+
+        gl.drawArrays(
+          gl.POINTS,
+          0,
+          particles.length
+        )
+
+
+        gl.disableVertexAttribArray(
+          particleLocations.position
+        )
+
+
+        gl.disableVertexAttribArray(
+          particleLocations.size
+        )
+
+
+        gl.disableVertexAttribArray(
+          particleLocations.alpha
+        )
+
+
+        gl.disableVertexAttribArray(
+          particleLocations.colorMode
+        )
+      }
+
+
+      /* --------------------------------------------------------------------
+         NEXT FRAME
+         -------------------------------------------------------------------- */
+
+      if (
+        !prefersReducedMotion
+      ) {
+        animationFrameId =
+          window.requestAnimationFrame(
+            render
+          )
       }
     }
 
-    const handleMotionChange = (e) => {
-      prefersReducedMotion = e.matches
-      if (rafId) {
-        window.cancelAnimationFrame(rafId)
-        rafId = null
+
+    /* ======================================================================
+       REDUCED MOTION CHANGE
+       ====================================================================== */
+
+    const handleMotionChange =
+      (event) => {
+        prefersReducedMotion =
+          event.matches
+
+
+        if (
+          animationFrameId
+        ) {
+          window.cancelAnimationFrame(
+            animationFrameId
+          )
+
+          animationFrameId =
+            null
+        }
+
+
+        lastTime =
+          performance.now()
+
+
+        render(
+          lastTime
+        )
       }
-      lastTime = performance.now()
-      render(lastTime)
-    }
+
+
+    /* ======================================================================
+       START
+       ====================================================================== */
 
     updateDimensions()
-    render(lastTime)
 
-    const resizeObserver = new ResizeObserver(() => {
-      updateDimensions()
-      if (prefersReducedMotion) {
-        render(performance.now())
-      }
-    })
-    resizeObserver.observe(stage)
-    resizeObserver.observe(canvas)
-    motionQuery.addEventListener('change', handleMotionChange)
+
+    render(
+      lastTime
+    )
+
+
+    const resizeObserver =
+      new ResizeObserver(
+        () => {
+          updateDimensions()
+
+
+          if (
+            prefersReducedMotion
+          ) {
+            render(
+              performance.now()
+            )
+          }
+        }
+      )
+
+
+    resizeObserver.observe(
+      stage
+    )
+
+
+    resizeObserver.observe(
+      canvas
+    )
+
+
+    motionQuery.addEventListener(
+      'change',
+      handleMotionChange
+    )
+
+
+    /* ======================================================================
+       CLEANUP
+       ====================================================================== */
 
     return () => {
-      if (rafId) window.cancelAnimationFrame(rafId)
+      if (
+        animationFrameId
+      ) {
+        window.cancelAnimationFrame(
+          animationFrameId
+        )
+      }
+
+
       resizeObserver.disconnect()
-      motionQuery.removeEventListener('change', handleMotionChange)
-      gl.deleteTexture(texture)
-      gl.deleteBuffer(posBuffer)
-      gl.deleteBuffer(uvBuffer)
-      gl.deleteBuffer(energyBuffer)
-      gl.deleteBuffer(indexBuffer)
-      gl.deleteProgram(meshProg)
+
+
+      motionQuery.removeEventListener(
+        'change',
+        handleMotionChange
+      )
+
+
+      gl.deleteTexture(
+        texture
+      )
+
+
+      gl.deleteBuffer(
+        positionBuffer
+      )
+
+
+      gl.deleteBuffer(
+        uvBuffer
+      )
+
+
+      gl.deleteBuffer(
+        energyBuffer
+      )
+
+
+      gl.deleteBuffer(
+        indexBuffer
+      )
+
+
+      gl.deleteBuffer(
+        particlePositionBuffer
+      )
+
+
+      gl.deleteBuffer(
+        particleSizeBuffer
+      )
+
+
+      gl.deleteBuffer(
+        particleAlphaBuffer
+      )
+
+
+      gl.deleteBuffer(
+        particleColorBuffer
+      )
+
+
+      gl.deleteProgram(
+        meshProgram
+      )
+
+
+      gl.deleteProgram(
+        particleProgram
+      )
     }
-  }, [pointerStateRef, scrollProgressRef, tone])
+  }, [
+    pointerStateRef,
+    scrollProgressRef,
+    revealProgressRef,
+    journeyProgressRef,
+    introTargetRef,
+    heroTargetRef,
+    mode,
+    tone,
+  ])
+
+
+  /* ==========================================================================
+     MARKUP
+     ========================================================================== */
 
   return (
     <div
