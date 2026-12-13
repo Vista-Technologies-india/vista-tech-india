@@ -1018,6 +1018,46 @@
 }
 
 
+/* Keep the animated words together on a shared baseline on phones. */
+@media (max-width: 640px) {
+    .brand-intro__composition {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: baseline;
+        gap: 18px 0.45em;
+    }
+
+    .brand-word {
+        width: auto;
+        font-size: clamp(1rem, 5.3vw, 2rem);
+        line-height: 1;
+        letter-spacing: 0.06em;
+    }
+
+    .brand-word--right {
+        order: 2;
+    }
+
+    .brand-intro__vt {
+        order: 3;
+        flex: 0 0 auto;
+        max-width: 100%;
+    }
+
+    .brand-word--left .brand-word__main,
+    .brand-word--right .brand-word__main,
+    .brand-word--left .brand-word__depth,
+    .brand-word--right .brand-word__depth {
+        gap: 0.045em;
+    }
+
+    .brand-word__accent {
+        display: none;
+    }
+}
+
+
 /* ==========================================================================
    REDUCED MOTION
    ========================================================================== */
