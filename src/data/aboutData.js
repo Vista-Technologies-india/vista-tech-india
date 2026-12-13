@@ -45,8 +45,8 @@ export const ABOUT_CONTENT = {
       'Vista Technologies is developed and managed by a dedicated six-member team working across engineering, digital strategy, and platform execution.',
     members: [
       { id: '01', name: 'Peri Sai Pramesh' },
-      { id: '02', name: 'Pulla Sai Kumar' },
       { id: '03', name: 'Chimalakonda Sri Vyshnavi' },
+      { id: '02', name: 'Pulla Sai Kumar' },
       { id: '04', name: 'Poosarla Jeswanth' },
       { id: '05', name: 'Kanakala Rupa' },
       { id: '06', name: 'Bandi Akshaya' },
