@@ -56,9 +56,7 @@ export default function TeamResetPasswordPage() {
 
       if (urlInfo.error || urlInfo.errorCode) {
         if (!mounted) return
-        const desc = urlInfo.errorDescription
-          ? decodeURIComponent(urlInfo.errorDescription.replace(/\+/g, ' '))
-          : ''
+        const desc = urlInfo.errorDescription || ''
         const isExpired =
           urlInfo.errorCode === 'otp_expired' ||
           desc.toLowerCase().includes('expired')
@@ -66,7 +64,7 @@ export default function TeamResetPasswordPage() {
         setLinkErrorMsg(
           isExpired
             ? 'This password recovery or invitation link has expired. Please request a new recovery link.'
-            : desc || 'This password reset link is invalid or has already been used.'
+            : 'This password reset link is invalid or has already been used.'
         )
         setHasValidRecoverySession(false)
         setCheckingSession(false)
@@ -167,7 +165,7 @@ export default function TeamResetPasswordPage() {
       const { error } = await supabase.auth.updateUser({ password })
       if (error) {
         setFormErrorMsg(
-          error.message || 'Unable to update your password. Please request a fresh recovery link.'
+          'Unable to update your password. Please request a fresh recovery link.'
         )
         return
       }

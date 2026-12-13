@@ -21,7 +21,7 @@ async function extractEnquiryError(error) {
     }
   }
 
-  return error.message || 'Unable to send your enquiry right now.'
+  return 'Unable to send your enquiry right now.'
 }
 
 export async function submitContactEnquiry(payload) {

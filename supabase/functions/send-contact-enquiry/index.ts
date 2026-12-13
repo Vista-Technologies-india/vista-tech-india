@@ -1,3 +1,5 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -5,7 +7,7 @@ const corsHeaders = {
 }
 
 const EMAIL_RE = /^[^\s@<>()[\]\\,;:"']+@[^\s@<>()[\]\\,;:"']+\.[^\s@<>()[\]\\,;:"']{2,}$/
-const PHONE_RE = /^[+\d\s().-]+$/
+const PHONE_RE = /^\+?[\d ().-]+$/
 
 const MAX_BODY_BYTES = 16 * 1024
 const LIMITS = {
@@ -35,7 +37,7 @@ function getClientIp(req: Request): string {
   if (cfIp) return cfIp.trim()
   const forwarded = req.headers.get('x-forwarded-for')
   if (forwarded) return forwarded.split(',')[0].trim()
-  return 'unknown'
+  return ''
 }
 
 function isRateLimited(ip: string): boolean {
@@ -240,7 +242,7 @@ Deno.serve(async (req) => {
   }
 
   const clientIp = getClientIp(req)
-  if (isRateLimited(clientIp)) {
+  if (clientIp && isRateLimited(clientIp)) {
     return jsonResponse(
       { error: 'Too many enquiries submitted recently. Please wait a few minutes before trying again.' },
       429
@@ -249,18 +251,32 @@ Deno.serve(async (req) => {
 
   const resendApiKey = Deno.env.get('RESEND_API_KEY') ?? ''
   if (!resendApiKey) {
-    return jsonResponse({ error: 'Email delivery service is not configured yet.' }, 503)
+    console.error('Enquiry delivery configuration missing')
+    return jsonResponse({ error: 'The enquiry service is temporarily unavailable.' }, 503)
   }
 
   let rawText = ''
+  const reader = req.body?.getReader()
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  let bytesRead = 0
   try {
-    rawText = await req.text()
+    if (reader) {
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        bytesRead += value.byteLength
+        if (bytesRead > MAX_BODY_BYTES) {
+          void reader.cancel().catch(() => {})
+          return jsonResponse({ error: 'Request payload is too large.' }, 413)
+        }
+        rawText += decoder.decode(value, { stream: true })
+      }
+      rawText += decoder.decode()
+    }
   } catch {
     return jsonResponse({ error: 'Unable to read request payload.' }, 400)
-  }
-
-  if (rawText.length > MAX_BODY_BYTES) {
-    return jsonResponse({ error: 'Request payload exceeds maximum allowed size.' }, 413)
+  } finally {
+    reader?.releaseLock()
   }
 
   let payload: Record<string, unknown>
@@ -275,7 +291,7 @@ Deno.serve(async (req) => {
   }
 
   // Reject automated honeypot submissions cleanly
-  if (typeof payload.website === 'string' && payload.website.trim().length > 0) {
+  if (payload.website != null && (typeof payload.website !== 'string' || payload.website.trim())) {
     return jsonResponse({ error: 'Invalid submission.' }, 400)
   }
 
@@ -296,7 +312,8 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: 'Please provide a valid email address.' }, 400)
   }
 
-  if (phone && (phone.length > LIMITS.phoneMax || !PHONE_RE.test(phone))) {
+  const phoneDigits = phone.replace(/\D/g, '').length
+  if (phone && (phone.length > LIMITS.phoneMax || !PHONE_RE.test(phone) || phoneDigits < 7 || phoneDigits > 15)) {
     return jsonResponse({ error: 'Please provide a valid phone number.' }, 400)
   }
 
@@ -311,7 +328,52 @@ Deno.serve(async (req) => {
     )
   }
 
-  const submittedAt = formatSubmissionTimestamp(new Date())
+  const supabaseUrl = Deno.env.get('SUPABASE_URL')
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  if (!supabaseUrl || !serviceRoleKey) {
+    return jsonResponse({ error: 'The enquiry service is temporarily unavailable.' }, 503)
+  }
+
+  const db = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+  const payloadBytes = new TextEncoder().encode(JSON.stringify([name, email, phone, service, message]))
+  const digest = await crypto.subtle.digest('SHA-256', payloadBytes)
+  const fingerprint = Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, '0')
+  ).join('')
+
+  const receipt = await db.rpc('crm_receive_enquiry', {
+    _fingerprint: fingerprint,
+    _name: name,
+    _email: email,
+    _phone: phone,
+    _service: service,
+    _message: message,
+  }).single()
+
+  if (receipt.error?.code === 'PT429') {
+    return jsonResponse({ error: 'Too many enquiries. Please try again in a few minutes.' }, 429)
+  }
+  if (receipt.error?.code === '22023') {
+    return jsonResponse({ error: 'Please refresh and select an available service.' }, 400)
+  }
+  if (receipt.error || !receipt.data) {
+    console.error('Enquiry persistence failed:', receipt.error?.code ?? 'missing_receipt')
+    return jsonResponse({ error: 'Unable to save your enquiry. Please try again shortly.' }, 503)
+  }
+
+  const enquiry = receipt.data as { id: string; created_at: string; notification_id: string | null }
+  if (enquiry.notification_id) {
+    return jsonResponse({
+      ok: true,
+      id: enquiry.notification_id,
+      message: 'Your enquiry has been sent to the Vista Technologies team.',
+    })
+  }
+
+  // Use the original timestamp so a retry sends the same Resend payload.
+  const submittedAt = formatSubmissionTimestamp(new Date(enquiry.created_at))
   const htmlBody = buildEmailHtml({
     name,
     email,
@@ -339,6 +401,7 @@ Deno.serve(async (req) => {
       headers: {
         Authorization: `Bearer ${resendApiKey}`,
         'Content-Type': 'application/json',
+        'Idempotency-Key': 'contact-enquiry/' + enquiry.id,
       },
       body: JSON.stringify({
         from: 'Vista Technologies <onboarding@resend.dev>',
@@ -359,13 +422,21 @@ Deno.serve(async (req) => {
     }
 
     const resendData = await resendRes.json().catch(() => ({}))
+    const notificationId = typeof resendData?.id === 'string' ? resendData.id : null
+    if (notificationId) {
+      const { error } = await db.from('contact_enquiries')
+        .update({ notification_id: notificationId, notification_sent_at: new Date().toISOString() })
+        .eq('id', enquiry.id)
+        .is('notification_id', null)
+      if (error) console.error('Enquiry notification status could not be recorded:', error.code)
+    }
     return jsonResponse({
       ok: true,
-      id: typeof resendData?.id === 'string' ? resendData.id : null,
+      id: notificationId,
       message: 'Your enquiry has been sent to the Vista Technologies team.',
     })
-  } catch (err) {
-    console.error('Unexpected enquiry delivery failure:', err instanceof Error ? err.message : 'unknown')
+  } catch {
+    console.error('Unexpected enquiry delivery failure')
     return jsonResponse(
       { error: 'A network error occurred while sending your enquiry. Please try again.' },
       502

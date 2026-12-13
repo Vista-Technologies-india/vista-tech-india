@@ -33,8 +33,9 @@ In **Supabase Dashboard → Authentication → URL Configuration**:
 2. **Redirect URLs:** Add all allowed recovery/invite redirect targets:
    - `http://localhost:5173/team-reset-password`
    - `https://<your-production-domain>/team-reset-password`
-3. Also under **Authentication → Sign In / Providers → Email**:
-   - Turn **Allow new users to sign up** to **OFF** so only Admin invitations can create team accounts.
+3. Keep Email enabled for existing password and invitation flows.
+4. To enable Google onboarding, apply the Google Editor access migration first. In **Authentication → Sign In / Providers**, enable Google and allow new users to sign up so first-time Google users can create Auth accounts. The Editor request still requires an active administrator's approval.
+5. In **URL Configuration**, add the exact `/team-access` return URL for your production frontend and any development frontend that should test Google sign-in.
 
 ---
 

@@ -59,14 +59,16 @@ export function AuthProvider({ children }) {
     }
 
     setLoading(true)
-    const result = await resolveUserAccess(nextSession.user)
+    const result = await resolveUserAccess(nextSession.user).catch((error) => ({
+      profile: null, isActive: false, roles: [], error,
+    }))
 
     if (seq !== resolveSeqRef.current) return
 
     setProfile(result.profile)
     setRoles(result.roles)
     setIsActive(result.isActive)
-    setAccessError(result.error ? result.error.message || 'Unable to verify account access.' : null)
+    setAccessError(result.error ? 'Unable to verify account access.' : null)
 
     const stored = getStoredRole(nextSession.user.id)
     if (stored && result.roles.includes(stored)) {
@@ -83,34 +85,19 @@ export function AuthProvider({ children }) {
   }, [])
 
   useEffect(() => {
-    let mounted = true
-
-    supabase.auth
-      .getSession()
-      .then(({ data, error }) => {
-        if (!mounted) return
-        if (error) {
-          setAccessError(error.message)
-          setLoading(false)
-          return
-        }
-        syncUserAccess(data?.session ?? null)
-      })
-      .catch((err) => {
-        if (!mounted) return
-        setAccessError(err?.message || 'Failed to restore session.')
-        setLoading(false)
-      })
+    let timer
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (!mounted) return
-      syncUserAccess(nextSession ?? null)
+      clearTimeout(timer)
+      // Profile reads use the Auth client after its state callback has returned.
+      timer = setTimeout(() => { void syncUserAccess(nextSession) }, 0)
     })
 
     return () => {
-      mounted = false
+      clearTimeout(timer)
+      resolveSeqRef.current += 1
       subscription.unsubscribe()
     }
   }, [syncUserAccess])
@@ -161,7 +148,8 @@ export function AuthProvider({ children }) {
   )
 
   const refreshAccess = useCallback(async () => {
-    const { data } = await supabase.auth.getSession()
+    const { data, error } = await supabase.auth.getSession()
+    if (error) throw error
     await syncUserAccess(data?.session ?? null)
   }, [syncUserAccess])
 

@@ -16,6 +16,7 @@ import {
   toggleMemberActiveStatus,
   updateMemberRole,
 } from '../../lib/teamManagementService'
+import TeamAccessRequests from './TeamAccessRequests'
 import './TeamManagementPanel.css'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -160,6 +161,7 @@ export default function TeamManagementPanel() {
 
   return (
     <div className="tm-wrap">
+      <TeamAccessRequests onMembershipChange={loadMembers} />
       {!edgeFunctionReady && (
         <div className="tm-notice-banner" role="status">
           <Info size={18} aria-hidden="true" />

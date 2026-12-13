@@ -13,6 +13,9 @@ async function extractFunctionError(error) {
   }
 
   if (error.context && typeof error.context.json === 'function') {
+    if (error.context.status >= 500) {
+      return { message: 'Team management is temporarily unavailable. Try again shortly.', notDeployed: false }
+    }
     const status = error.context.status
     if (status === 404) {
       return {
@@ -46,8 +49,8 @@ async function listViaRlsFallback() {
     supabase.from('user_roles').select('user_id, role'),
   ])
 
-  if (profilesRes.error) {
-    return { members: [], error: profilesRes.error.message }
+  if (profilesRes.error || rolesRes.error) {
+    return { members: [], error: 'Unable to verify the team directory. Please retry.' }
   }
 
   const rolesByUser = new Map()

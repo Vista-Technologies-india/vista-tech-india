@@ -24,9 +24,8 @@ const SERVICE_ICON_MAP = {
   ShieldCheck,
 }
 
-export default function ServicesSection() {
-  const services = SERVICES_SECTION_CONTENT.items
-  const count = services.length
+export default function ServicesSection({ services = SERVICES_SECTION_CONTENT.items }) {
+  const count = Math.max(services.length, 1)
   const stepAngle = 360 / count
   const prefersReducedMotion = useReducedMotion()
 
@@ -37,7 +36,7 @@ export default function ServicesSection() {
 
   const activeIndex = ((orbitSteps % count) + count) % count
   const activeService = services[activeIndex]
-  const ActiveIcon = SERVICE_ICON_MAP[activeService.icon] || Code2
+  const ActiveIcon = SERVICE_ICON_MAP[activeService?.icon] || Code2
 
   useEffect(() => {
     const el = sectionRef.current
@@ -57,14 +56,14 @@ export default function ServicesSection() {
   }, [])
 
   useEffect(() => {
-    if (!isInView || prefersReducedMotion) return undefined
+    if (!isInView || prefersReducedMotion || services.length < 2) return undefined
 
     const timer = window.setInterval(() => {
       setOrbitSteps((prev) => prev + 1)
     }, CYCLE_INTERVAL_MS)
 
     return () => window.clearInterval(timer)
-  }, [isInView, prefersReducedMotion, resetSeed])
+  }, [isInView, prefersReducedMotion, resetSeed, services.length])
 
   const handleSelectService = (targetIndex) => {
     setOrbitSteps((prev) => {
@@ -99,7 +98,7 @@ export default function ServicesSection() {
 
           <div className="services-header__right">
             <p className="services-intro">{SERVICES_SECTION_CONTENT.intro}</p>
-            <div className="services-status-row" aria-live="off">
+            {activeService && <div className="services-status-row" aria-live="off">
               <span
                 className={`services-live-dot ${isInView && !prefersReducedMotion ? 'is-running' : ''}`}
               />
@@ -110,12 +109,12 @@ export default function ServicesSection() {
                     ? `AUTO SHOWCASE · ${activeService.step} / 0${count}`
                     : 'PAUSED OUTSIDE VIEW'}
               </span>
-            </div>
+            </div>}
           </div>
         </motion.div>
 
         {/* Two-Column Layout: Compact Circular Showcase (Left) + Large Service Cards (Right) */}
-        <div className="services-two-col">
+        {activeService ? <div className="services-two-col">
           {/* LEFT COLUMN — Compact Automatic Circular Showcase */}
           <div className="services-left-col">
             <div className="services-orbit-stage">
@@ -278,7 +277,7 @@ export default function ServicesSection() {
               )
             })}
           </div>
-        </div>
+        </div> : <p className="services-intro">For current service availability, <a href="#contact">contact Vista Technologies</a>.</p>}
       </div>
     </section>
   )

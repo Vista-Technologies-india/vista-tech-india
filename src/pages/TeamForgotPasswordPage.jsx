@@ -36,7 +36,7 @@ export default function TeamForgotPasswordPage() {
         } else if (lower.includes('network') || lower.includes('fetch')) {
           setErrorMsg('Unable to reach the authentication service. Please check your connection and try again.')
         } else {
-          setErrorMsg(error.message || 'Unable to process recovery request right now.')
+          setErrorMsg('Unable to process recovery request right now.')
         }
         return
       }

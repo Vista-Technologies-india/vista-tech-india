@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react'
 import { motion } from 'motion/react'
 import { Send, CheckCircle2, AlertCircle } from 'lucide-react'
 import { SERVICES_SECTION_CONTENT } from '../../data/servicesData'
+import { WEBSITE_COPY } from '../../data/websiteContent'
 import { submitContactEnquiry } from '../../lib/contactService'
 import './ContactSection.css'
 
@@ -13,17 +14,18 @@ const INITIAL_FORM_STATE = {
   name: '',
   email: '',
   phone: '',
-  service: SERVICES_SECTION_CONTENT.items[0].title,
+  service: '',
   message: '',
   website: '',
 }
 
-export default function ContactSection() {
+export default function ContactSection({ services = SERVICES_SECTION_CONTENT.items, intro = WEBSITE_COPY.contact_intro.text }) {
   const [formState, setFormState] = useState(INITIAL_FORM_STATE)
   const [sending, setSending] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
   const [successMsg, setSuccessMsg] = useState('')
   const submittingRef = useRef(false)
+  const selectedService = services.find(({ id }) => id === formState.service) ?? services[0]
 
   const handleChange = (field) => (e) => {
     setFormState((prev) => ({ ...prev, [field]: e.target.value }))
@@ -41,7 +43,7 @@ export default function ContactSection() {
     const cleanName = formState.name.trim()
     const cleanEmail = formState.email.trim()
     const cleanPhone = formState.phone.trim()
-    const cleanService = formState.service.trim()
+    const cleanService = selectedService?.title.trim() || 'General enquiry'
     const cleanMessage = formState.message.trim()
 
     if (cleanName.length < 2 || cleanName.length > 100) {
@@ -113,9 +115,7 @@ export default function ContactSection() {
             </h2>
 
             <p className="contact-lead">
-              Share your business goals, website requirements, SEO needs, or
-              channel management brief. Structured enquiries help our team evaluate
-              scope cleanly from day one.
+              {intro}
             </p>
 
             <div className="contact-highlights">
@@ -238,12 +238,13 @@ export default function ContactSection() {
                     <select
                       id="contact-service"
                       className="contact-input"
-                      value={formState.service}
+                      value={selectedService?.id || ''}
                       onChange={handleChange('service')}
                       disabled={sending}
                     >
-                      {SERVICES_SECTION_CONTENT.items.map((srv) => (
-                        <option key={srv.id} value={srv.title}>
+                      {services.length === 0 && <option value="">General enquiry</option>}
+                      {services.map((srv) => (
+                        <option key={srv.id} value={srv.id}>
                           {srv.title}
                         </option>
                       ))}

@@ -44,12 +44,23 @@ const PORTFOLIO_SLOTS = [
   },
 ]
 
-export default function ProjectsSection() {
+export default function ProjectsSection({ publishedProjects = [], loading = false }) {
+  const hasPublishedWork = publishedProjects.length > 0
+  const projects = hasPublishedWork ? publishedProjects.map((project, index) => ({
+    ...project,
+    index: String(index + 1).padStart(2, '0'),
+    status: 'CASE STUDY',
+    category: 'Vista Technologies',
+    scopeTags: [],
+    icon: LayoutGrid,
+    featured: index === 0,
+  })) : PORTFOLIO_SLOTS
   return (
     <section
       id="projects"
       className="projects-section"
       aria-labelledby="projects-heading"
+      aria-busy={loading}
     >
       <div className="vista-container">
         <motion.div
@@ -69,23 +80,23 @@ export default function ProjectsSection() {
           <div className="projects-header__right">
             <div className="projects-notice-pill">
               <FolderClock size={16} aria-hidden="true" />
-              <span>PORTFOLIO CURATION IN PROGRESS</span>
+              <span>{hasPublishedWork ? 'PUBLISHED CASE STUDIES' : 'PORTFOLIO CURATION IN PROGRESS'}</span>
             </div>
             <p className="projects-intro">
-              Verified client case studies will appear here as our live publishing
-              workflow opens. The structured blueprint slots below outline the work
-              tracks we deliver.
+              {hasPublishedWork
+                ? 'Explore case studies from our recent work.'
+                : 'Verified client case studies will appear here as our live publishing workflow opens. The structured blueprint slots below outline the work tracks we deliver.'}
             </p>
           </div>
         </motion.div>
 
         <div className="projects-grid">
-          {PORTFOLIO_SLOTS.map((item, idx) => {
+          {projects.map((item, idx) => {
             const Icon = item.icon
 
             return (
               <motion.article
-                key={item.id}
+                key={item.id ?? item.index}
                 className={`project-card ${item.featured ? 'project-card--featured' : ''}`}
                 initial={{ opacity: 0, y: 22 }}
                 whileInView={{ opacity: 1, y: 0 }}

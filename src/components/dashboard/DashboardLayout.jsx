@@ -1,5 +1,5 @@
-import React, { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import React, { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import {
   LogOut,
   Menu,
@@ -28,20 +28,45 @@ export default function DashboardLayout({
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
 
+  const [logoutError, setLogoutError] = useState('')
+  const menuRef = useRef(null)
+  const closeRef = useRef(null)
+
+  function closeSidebar() {
+    setSidebarOpen(false)
+    if (window.matchMedia('(max-width: 900px)').matches) {
+      requestAnimationFrame(() => menuRef.current?.focus())
+    }
+  }
+
+  useEffect(() => {
+    if (!sidebarOpen) return undefined
+    const mobile = window.matchMedia('(max-width: 900px)')
+    const closeOnDesktop = ({ matches }) => { if (!matches) setSidebarOpen(false) }
+    mobile.addEventListener('change', closeOnDesktop)
+    return () => mobile.removeEventListener('change', closeOnDesktop)
+  }, [sidebarOpen])
+
   const displayName = getDisplayName(profile, user)
   const hasMultipleRoles = roles.length > 1
   const otherRole = roles.find((r) => r !== roleLabel.toLowerCase())
 
   const handleLogout = async () => {
     setSigningOut(true)
-    await signOut()
-    navigate('/team-login', { replace: true })
+    setLogoutError('')
+    const { error } = await signOut().catch(() => ({ error: true }))
+    if (error) {
+      setLogoutError('Unable to sign out. Please try again.')
+      setSigningOut(false)
+      return
+    }
+    navigate(roleLabel === 'Admin' ? '/login' : '/team-login', { replace: true })
   }
 
   const handleSwitchRole = () => {
     if (!otherRole) return
     selectRole(otherRole)
-    navigate(otherRole === 'admin' ? '/team/admin' : '/team/editor')
+    navigate(otherRole === 'admin' ? '/dashboard' : '/team/editor')
   }
 
   return (
@@ -49,14 +74,18 @@ export default function DashboardLayout({
       {sidebarOpen && (
         <div
           className="dash-backdrop"
-          onClick={() => setSidebarOpen(false)}
+          onClick={closeSidebar}
           aria-hidden="true"
         />
       )}
 
       <aside
         className={`dash-sidebar ${sidebarOpen ? 'is-open' : ''}`}
+        id="dashboard-sidebar"
         aria-label={`${roleLabel} Navigation`}
+        onKeyDown={(event) => {
+          if (sidebarOpen && event.key === 'Escape') closeSidebar()
+        }}
       >
         <div className="dash-sidebar__top">
           <Link to="/" className="dash-brand" aria-label="Vista Technologies Home">
@@ -71,8 +100,9 @@ export default function DashboardLayout({
 
           <button
             type="button"
+            ref={closeRef}
             className="dash-sidebar__close"
-            onClick={() => setSidebarOpen(false)}
+            onClick={closeSidebar}
             aria-label="Close sidebar"
           >
             <X size={20} />
@@ -89,11 +119,31 @@ export default function DashboardLayout({
         </div>
 
         <nav className="dash-nav">
-          <span className="dash-nav__section-label">WORKSPACE</span>
           <ul className="dash-nav__list">
             {navItems.map((item) => {
               const Icon = item.icon
               const isSelected = activeNavId === item.id
+              const itemContent = (
+                <>
+                  <Icon size={17} aria-hidden="true" />
+                  <span className="dash-nav__label">{item.label}</span>
+                </>
+              )
+
+              if (item.to) {
+                return (
+                  <li key={item.id}>
+                    <NavLink
+                      to={item.to}
+                      end
+                      className={({ isActive }) => 'dash-nav__btn' + (isActive ? ' is-active' : '')}
+                      onClick={closeSidebar}
+                    >
+                      {itemContent}
+                    </NavLink>
+                  </li>
+                )
+              }
 
               return (
                 <li key={item.id}>
@@ -107,8 +157,7 @@ export default function DashboardLayout({
                       setSidebarOpen(false)
                     }}
                   >
-                    <Icon size={17} aria-hidden="true" />
-                    <span className="dash-nav__label">{item.label}</span>
+                    {itemContent}
                     {item.upcoming && (
                       <span className="dash-nav__tag">Planned</span>
                     )}
@@ -145,16 +194,23 @@ export default function DashboardLayout({
             <LogOut size={15} aria-hidden="true" />
             <span>{signingOut ? 'Signing Out...' : 'Logout'}</span>
           </button>
+          {logoutError && <p className="dash-logout-error" role="alert">{logoutError}</p>}
         </div>
       </aside>
 
-      <div className="dash-main-wrap">
+      <div className="dash-main-wrap" inert={sidebarOpen}>
         <header className="dash-topbar">
           <div className="dash-topbar__left">
             <button
               type="button"
               className="dash-menu-btn"
-              onClick={() => setSidebarOpen(true)}
+              ref={menuRef}
+              onClick={() => {
+                setSidebarOpen(true)
+                requestAnimationFrame(() => closeRef.current?.focus())
+              }}
+              aria-controls="dashboard-sidebar"
+              aria-expanded={sidebarOpen}
               aria-label="Open navigation menu"
             >
               <Menu size={20} />

@@ -533,3 +533,20 @@
     border-radius: 16px;
   }
 }
+
+.auth-request-account {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.auth-request-note {
+  border: 1px solid var(--color-light-border, #ded8d3);
+  border-radius: 10px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+
+.auth-request-note p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+}

@@ -6,6 +6,7 @@ import AuthShell from './AuthShell'
 export default function ProtectedRoute({
   children,
   requiredRole,
+  loginPath = '/team-login',
   requireMultiRole = false,
   allowPendingAccess = false,
 }) {
@@ -28,7 +29,7 @@ export default function ProtectedRoute({
   }
 
   if (!user) {
-    return <Navigate to="/team-login" state={{ from: location.pathname }} replace />
+    return <Navigate to={loginPath} state={{ from: location.pathname + location.search + location.hash }} replace />
   }
 
   if (!allowPendingAccess) {
@@ -36,10 +37,14 @@ export default function ProtectedRoute({
       return (
         <Navigate
           to="/team-access-denied"
-          state={{ reason: 'access-error', message: accessError }}
+          state={{ reason: 'access-error' }}
           replace
         />
       )
+    }
+
+    if (roles.length === 0) {
+      return <Navigate to="/team-access" replace />
     }
 
     if (!profile) {
@@ -57,16 +62,6 @@ export default function ProtectedRoute({
         <Navigate
           to="/team-access-denied"
           state={{ reason: 'inactive' }}
-          replace
-        />
-      )
-    }
-
-    if (roles.length === 0) {
-      return (
-        <Navigate
-          to="/team-access-denied"
-          state={{ reason: 'no-role' }}
           replace
         />
       )

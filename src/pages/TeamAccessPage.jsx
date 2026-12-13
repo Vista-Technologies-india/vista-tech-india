@@ -1,10 +1,13 @@
 import React from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import AuthShell from '../components/auth/AuthShell'
+import EditorAccessOnboarding from '../components/auth/EditorAccessOnboarding'
 
 export default function TeamAccessPage() {
-  const { user, profile, roles, isActive, selectedRole, loading, accessError } = useAuth()
+  const { user, profile, roles, isActive, loading, accessError } = useAuth()
+
+  const location = useLocation()
 
   if (loading) {
     return (
@@ -22,17 +25,26 @@ export default function TeamAccessPage() {
   }
 
   if (!user) {
-    return <Navigate to="/team-login" replace />
+    const failedOAuth = new URLSearchParams(location.search).has('error') ||
+      new URLSearchParams(location.hash.slice(1)).has('error')
+    return (
+      <Navigate to="/team-login" replace
+        state={failedOAuth ? { oauthError: 'Google sign-in was cancelled or could not be completed.' } : undefined} />
+    )
   }
 
   if (accessError) {
     return (
       <Navigate
         to="/team-access-denied"
-        state={{ reason: 'access-error', message: accessError }}
+        state={{ reason: 'access-error' }}
         replace
       />
     )
+  }
+
+  if (roles.length === 0) {
+    return <EditorAccessOnboarding key={user.id} />
   }
 
   if (!profile) {
@@ -55,35 +67,5 @@ export default function TeamAccessPage() {
     )
   }
 
-  if (roles.length === 0) {
-    return (
-      <Navigate
-        to="/team-access-denied"
-        state={{ reason: 'no-role' }}
-        replace
-      />
-    )
-  }
-
-  if (roles.length > 1) {
-    if (selectedRole === 'admin') return <Navigate to="/team/admin" replace />
-    if (selectedRole === 'editor') return <Navigate to="/team/editor" replace />
-    return <Navigate to="/team-choose-role" replace />
-  }
-
-  if (roles[0] === 'admin') {
-    return <Navigate to="/team/admin" replace />
-  }
-
-  if (roles[0] === 'editor') {
-    return <Navigate to="/team/editor" replace />
-  }
-
-  return (
-    <Navigate
-      to="/team-access-denied"
-      state={{ reason: 'no-role' }}
-      replace
-    />
-  )
+  return <Navigate to={roles.includes('admin') ? '/dashboard' : '/team/editor'} replace />
 }

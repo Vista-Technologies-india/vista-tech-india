@@ -1,7 +1,9 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
+const allowedOrigins = new Set((Deno.env.get('VISTA_FRONTEND_ORIGINS') ?? '')
+  .split(',').map((origin) => origin.trim()).filter(Boolean))
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
+  'Vary': 'Origin',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
@@ -9,45 +11,57 @@ const corsHeaders = {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const ALLOWED_ROLES = new Set(['admin', 'editor'])
 
-function jsonResponse(body, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-  })
-}
-
-function isAllowedRedirect(urlStr: unknown): string | undefined {
-  if (typeof urlStr !== 'string' || !urlStr) return undefined
-  try {
-    const parsed = new URL(urlStr)
-    if (
-      parsed.protocol === 'https:' ||
-      (parsed.protocol === 'http:' &&
-        (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1'))
-    ) {
-      return parsed.toString()
-    }
-  } catch {
-    return undefined
-  }
-  return undefined
-}
-
 Deno.serve(async (req) => {
+  const origin = req.headers.get('Origin')
+  const headers = new Headers(corsHeaders)
+  if (origin && !allowedOrigins.has(origin)) {
+    return Response.json({ error: 'Origin is not allowed.' }, { status: 403, headers })
+  }
+  if (origin) headers.set('Access-Control-Allow-Origin', origin)
+
+  function jsonResponse(body: unknown, status = 200) {
+    return Response.json(body, { status, headers })
+  }
+
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
+    return new Response(null, { status: 204, headers })
   }
 
   if (req.method !== 'POST') {
     return jsonResponse({ error: 'Method not allowed.' }, 405)
   }
 
-  const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
-  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+  const diagnostic = { stage: 'configuration' }
 
-  if (!supabaseUrl || !serviceRoleKey) {
-    return jsonResponse({ error: 'Server environment is missing Supabase configuration.' }, 500)
+  function backendError(stage: string, code?: string) {
+    // Only emit fixed stage names and database error codes. Never log raw exceptions.
+    const errorCode = code && /^(?:[0-9A-Z]{5}|PGRST[0-9]{3})$/.test(code) ? code : 'unknown'
+    console.error('Team management failure', { stage, code: errorCode })
+    return jsonResponse({
+      error: stage,
+      message: 'Unable to complete team management. Use the error code to locate the failing stage in Edge Function logs.',
+    }, 500)
   }
+
+  try {
+    return await handleTeamRequest(req, origin, jsonResponse, backendError, diagnostic)
+  } catch {
+    return backendError(diagnostic.stage)
+  }
+})
+
+async function handleTeamRequest(
+  req: Request,
+  origin: string | null,
+  jsonResponse: (body: unknown, status?: number) => Response,
+  backendError: (stage: string, code?: string) => Response,
+  diagnostic: { stage: string },
+) {
+  const supabaseUrl = Deno.env.get('SUPABASE_URL')?.trim()
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim()
+
+  if (!supabaseUrl) return backendError('supabase_url_missing')
+  if (!serviceRoleKey) return backendError('service_role_key_missing')
 
   const authHeader = req.headers.get('Authorization') || ''
   const token = authHeader.replace(/^Bearer\s+/i, '').trim()
@@ -56,21 +70,25 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: 'Missing authorization token.' }, 401)
   }
 
+  diagnostic.stage = 'admin_client_initialization_failed'
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
   })
 
-  // 1. Verify caller JWT
+  diagnostic.stage = 'caller_auth_verification_failed'
   const {
     data: { user: caller },
     error: authError,
   } = await adminClient.auth.getUser(token)
 
+  if (authError && (authError.status === undefined || authError.status >= 500)) {
+    return backendError('caller_auth_verification_failed')
+  }
   if (authError || !caller) {
     return jsonResponse({ error: 'Invalid or expired authentication session.' }, 401)
   }
 
-  // 2. Enforce active profile + Admin role server-side
+  diagnostic.stage = 'caller_permissions_lookup_failed'
   const [callerProfileRes, callerRolesRes] = await Promise.all([
     adminClient
       .from('profiles')
@@ -83,8 +101,11 @@ Deno.serve(async (req) => {
       .eq('user_id', caller.id),
   ])
 
-  if (callerProfileRes.error || callerRolesRes.error) {
-    return jsonResponse({ error: 'Failed to verify administrator permissions.' }, 500)
+  if (callerProfileRes.error) {
+    return backendError('caller_profile_lookup_failed', callerProfileRes.error.code)
+  }
+  if (callerRolesRes.error) {
+    return backendError('caller_roles_lookup_failed', callerRolesRes.error.code)
   }
 
   const isCallerActive = callerProfileRes.data?.is_active === true
@@ -102,15 +123,18 @@ Deno.serve(async (req) => {
 
   let payload: Record<string, unknown> = {}
   try {
-    payload = await req.json()
+    const input = await req.json()
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error()
+    payload = input
   } catch {
     return jsonResponse({ error: 'Invalid JSON request payload.' }, 400)
   }
 
-  const action = String(payload.action || '').trim()
+  const action = typeof payload.action === 'string' ? payload.action.trim() : ''
 
   // ACTION: LIST TEAM MEMBERS
   if (action === 'list') {
+    diagnostic.stage = 'team_directory_failed'
     const [profilesRes, rolesRes] = await Promise.all([
       adminClient
         .from('profiles')
@@ -118,14 +142,14 @@ Deno.serve(async (req) => {
         .order('created_at', { ascending: true }),
       adminClient
         .from('user_roles')
-        .select('id, user_id, role, assigned_by, created_at'),
+        .select('user_id, role'),
     ])
 
     if (profilesRes.error) {
-      return jsonResponse({ error: profilesRes.error.message }, 500)
+      return backendError('team_directory_profiles_failed', profilesRes.error.code)
     }
     if (rolesRes.error) {
-      return jsonResponse({ error: rolesRes.error.message }, 500)
+      return backendError('team_directory_roles_failed', rolesRes.error.code)
     }
 
     const rolesByUser = new Map<string, string[]>()
@@ -155,26 +179,38 @@ Deno.serve(async (req) => {
 
   // ACTION: INVITE NEW EDITOR
   if (action === 'invite') {
+    diagnostic.stage = 'invite_editor_failed'
     const fullName = String(payload.fullName || '').trim()
     const email = String(payload.email || '').trim().toLowerCase()
-    const redirectTo = isAllowedRedirect(payload.redirectTo)
+    let redirectTo = origin ? new URL('/team-reset-password', origin).href : undefined
+    if (!origin && typeof payload.redirectTo === 'string') {
+      try {
+        const requested = new URL(payload.redirectTo)
+        const expected = new URL('/team-reset-password', requested.origin).href
+        if (!allowedOrigins.has(requested.origin) || requested.href !== expected) throw new Error()
+        redirectTo = expected
+      } catch {
+        return jsonResponse({ error: 'Invalid invitation redirect.' }, 400)
+      }
+    }
 
-    if (!fullName || fullName.length < 2) {
+    if (!fullName || fullName.length < 2 || fullName.length > 120) {
       return jsonResponse({ error: 'Please provide the team member full name.' }, 400)
     }
-    if (!email || !EMAIL_RE.test(email)) {
+    if (!email || email.length > 254 || !EMAIL_RE.test(email)) {
       return jsonResponse({ error: 'Please provide a valid email address.' }, 400)
     }
 
     // Prevent duplicate profiles/accounts
+    diagnostic.stage = 'invite_profile_lookup_failed'
     const existingProfile = await adminClient
       .from('profiles')
       .select('id, email')
-      .ilike('email', email)
+      .eq('email', email)
       .maybeSingle()
 
     if (existingProfile.error) {
-      return jsonResponse({ error: existingProfile.error.message }, 500)
+      return backendError(diagnostic.stage, existingProfile.error.code)
     }
 
     if (existingProfile.data) {
@@ -194,18 +230,21 @@ Deno.serve(async (req) => {
       inviteOptions.redirectTo = redirectTo
     }
 
+    diagnostic.stage = 'invite_auth_failed'
     const { data: inviteData, error: inviteError } =
       await adminClient.auth.admin.inviteUserByEmail(email, inviteOptions)
 
     if (inviteError || !inviteData?.user) {
-      const msg = inviteError?.message || 'Unable to send invitation.'
-      const status = msg.toLowerCase().includes('already') ? 409 : 400
-      return jsonResponse({ error: msg }, status)
+      if (inviteError?.code === 'email_exists' || inviteError?.code === 'user_already_exists') {
+        return jsonResponse({ error: 'A team member account with this email already exists.' }, 409)
+      }
+      return backendError(diagnostic.stage, inviteError?.code)
     }
 
     const invitedUserId = inviteData.user.id
 
     // Ensure profile exists and carries full_name + active status
+    diagnostic.stage = 'invite_profile_write_failed'
     const { error: profileUpsertErr } = await adminClient
       .from('profiles')
       .upsert(
@@ -220,18 +259,21 @@ Deno.serve(async (req) => {
       )
 
     if (profileUpsertErr) {
-      return jsonResponse({ error: profileUpsertErr.message }, 500)
+      return backendError(diagnostic.stage, profileUpsertErr.code)
     }
 
     // Assign editor role without creating duplicate role rows
+    diagnostic.stage = 'invite_role_lookup_failed'
     const existingRole = await adminClient
       .from('user_roles')
-      .select('id')
+      .select('role')
       .eq('user_id', invitedUserId)
       .eq('role', 'editor')
       .maybeSingle()
 
+    if (existingRole.error) return backendError(diagnostic.stage, existingRole.error.code)
     if (!existingRole.data) {
+      diagnostic.stage = 'invite_role_write_failed'
       const { error: roleInsertErr } = await adminClient.from('user_roles').insert({
         user_id: invitedUserId,
         role: 'editor',
@@ -239,7 +281,7 @@ Deno.serve(async (req) => {
       })
 
       if (roleInsertErr) {
-        return jsonResponse({ error: roleInsertErr.message }, 500)
+        return backendError(diagnostic.stage, roleInsertErr.code)
       }
     }
 
@@ -257,6 +299,7 @@ Deno.serve(async (req) => {
 
   // ACTION: ACTIVATE / DEACTIVATE MEMBER
   if (action === 'toggle_active') {
+    diagnostic.stage = 'update_active_status_failed'
     const targetUserId = String(payload.targetUserId || '').trim()
     const isActive = payload.isActive === true
 
@@ -282,7 +325,7 @@ Deno.serve(async (req) => {
       .maybeSingle()
 
     if (updateErr) {
-      return jsonResponse({ error: updateErr.message }, 500)
+      return backendError(diagnostic.stage, updateErr.code)
     }
     if (!updated) {
       return jsonResponse({ error: 'Team member profile not found.' }, 404)
@@ -298,6 +341,7 @@ Deno.serve(async (req) => {
 
   // ACTION: SET SINGLE ROLE (admin or editor)
   if (action === 'set_role') {
+    diagnostic.stage = 'set_role_failed'
     const targetUserId = String(payload.targetUserId || '').trim()
     const role = String(payload.role || '').trim().toLowerCase()
 
@@ -312,6 +356,7 @@ Deno.serve(async (req) => {
       )
     }
 
+    diagnostic.stage = 'set_role_remove_previous_failed'
     const { error: deleteErr } = await adminClient
       .from('user_roles')
       .delete()
@@ -319,17 +364,20 @@ Deno.serve(async (req) => {
       .neq('role', role)
 
     if (deleteErr) {
-      return jsonResponse({ error: deleteErr.message }, 500)
+      return backendError(diagnostic.stage, deleteErr.code)
     }
 
+    diagnostic.stage = 'set_role_lookup_failed'
     const existing = await adminClient
       .from('user_roles')
-      .select('id')
+      .select('role')
       .eq('user_id', targetUserId)
       .eq('role', role)
       .maybeSingle()
 
+    if (existing.error) return backendError(diagnostic.stage, existing.error.code)
     if (!existing.data) {
+      diagnostic.stage = 'set_role_write_failed'
       const { error: insertErr } = await adminClient.from('user_roles').insert({
         user_id: targetUserId,
         role,
@@ -337,7 +385,7 @@ Deno.serve(async (req) => {
       })
 
       if (insertErr) {
-        return jsonResponse({ error: insertErr.message }, 500)
+        return backendError(diagnostic.stage, insertErr.code)
       }
     }
 
@@ -348,5 +396,5 @@ Deno.serve(async (req) => {
     })
   }
 
-  return jsonResponse({ error: `Unsupported action: ${action}` }, 400)
-})
+  return jsonResponse({ error: 'Unsupported action.' }, 400)
+}

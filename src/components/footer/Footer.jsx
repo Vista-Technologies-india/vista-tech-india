@@ -5,7 +5,10 @@ import vistaLogo from '../../assets/vista-logo.jpg'
 import { FOOTER_DATA } from '../../data/footerData'
 import './Footer.css'
 
-export default function Footer() {
+export default function Footer({ companyDescription = FOOTER_DATA.brand.description, services }) {
+  const serviceLinks = services
+    ? services.map(({ id, title }) => ({ id, label: title, href: '#services' }))
+    : FOOTER_DATA.services
   const handleScrollLink = (e, href) => {
     if (href === '#home') {
       e.preventDefault()
@@ -48,7 +51,7 @@ export default function Footer() {
               </span>
             </a>
 
-            <p className="vista-footer__desc">{FOOTER_DATA.brand.description}</p>
+            <p className="vista-footer__desc">{companyDescription}</p>
           </div>
 
           {/* Navigation Links */}
@@ -72,8 +75,11 @@ export default function Footer() {
           {/* Services Links */}
           <div className="vista-footer__col">
             <span className="vista-footer__col-label">SERVICES</span>
+            {serviceLinks.length === 0 && (
+              <a className="vista-footer__link" href="#contact">Ask about our services</a>
+            )}
             <ul className="vista-footer__list">
-              {FOOTER_DATA.services.map((srv) => (
+              {serviceLinks.map((srv) => (
                 <li key={srv.id}>
                   <a
                     href={srv.href}

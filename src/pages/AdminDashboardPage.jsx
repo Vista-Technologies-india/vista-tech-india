@@ -1,132 +1,40 @@
-import React, { useState } from 'react'
+
+import React from 'react'
+import { Navigate, useParams } from 'react-router-dom'
 import {
-  LayoutDashboard,
-  Layers,
-  FolderKanban,
-  CheckSquare,
-  Users,
+  ClipboardCheck, FileText, FolderKanban, Inbox, Layers, LayoutDashboard, Settings, Users,
 } from 'lucide-react'
-import { useAuth } from '../context/useAuth'
-import { getDisplayName } from '../lib/authService'
 import DashboardLayout from '../components/dashboard/DashboardLayout'
+import AdminOverview from '../components/dashboard/AdminOverview'
+import CrmEnquiries from '../components/dashboard/CrmEnquiries'
+import CrmProjects from '../components/dashboard/CrmProjects'
+import CrmSettings from '../components/dashboard/CrmSettings'
+import CrmSubmissions from '../components/dashboard/CrmSubmissions'
+import { CrmContent, CrmServices } from '../components/dashboard/CrmWebsite'
 import TeamManagementPanel from '../components/dashboard/TeamManagementPanel'
 
 const ADMIN_NAV_ITEMS = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard, upcoming: false },
-  { id: 'services', label: 'Services Management', icon: Layers, upcoming: true },
-  { id: 'works', label: 'Works Submissions', icon: FolderKanban, upcoming: true },
-  { id: 'approvals', label: 'Approvals Queue', icon: CheckSquare, upcoming: true },
-  { id: 'team-roles', label: 'Team & Roles', icon: Users, upcoming: false },
+  { id: 'overview', to: '/dashboard', label: 'Overview', icon: LayoutDashboard, Component: AdminOverview },
+  { id: 'enquiries', to: '/dashboard/enquiries', label: 'Enquiries', icon: Inbox, Component: CrmEnquiries },
+  { id: 'projects', to: '/dashboard/projects', label: 'Projects', icon: FolderKanban, Component: CrmProjects },
+  { id: 'submissions', to: '/dashboard/submissions', label: 'Submissions', icon: ClipboardCheck, Component: CrmSubmissions },
+  { id: 'services', to: '/dashboard/services', label: 'Services', icon: Layers, Component: CrmServices },
+  { id: 'content', to: '/dashboard/content', label: 'Website Content', icon: FileText, Component: CrmContent },
+  { id: 'team', to: '/dashboard/team', label: 'Team', icon: Users, Component: TeamManagementPanel },
+  { id: 'settings', to: '/dashboard/settings', label: 'Settings', icon: Settings, Component: CrmSettings },
 ]
 
 export default function AdminDashboardPage() {
-  const { user, profile, roles, isActive } = useAuth()
-  const [activeNavId, setActiveNavId] = useState('overview')
+  const { '*': section } = useParams()
+  const path = section ? '/dashboard/' + section.replace(/\/+$/, '') : '/dashboard'
+  const current = ADMIN_NAV_ITEMS.find(({ to }) => to === path)
 
-  const displayName = getDisplayName(profile, user)
-  const selectedNav = ADMIN_NAV_ITEMS.find((n) => n.id === activeNavId)
+  if (!current) return <Navigate to="/dashboard" replace />
 
+  const { Component } = current
   return (
-    <DashboardLayout
-      roleLabel="Admin"
-      heading={activeNavId === 'team-roles' ? 'Team & Roles' : 'Admin Dashboard'}
-      subheading={
-        activeNavId === 'team-roles'
-          ? 'Invite Editor accounts, inspect roles, and manage account status'
-          : 'Vista Technologies internal administration console'
-      }
-      navItems={ADMIN_NAV_ITEMS}
-      activeNavId={activeNavId}
-      onSelectNav={setActiveNavId}
-    >
-      {activeNavId === 'team-roles' ? (
-        <TeamManagementPanel />
-      ) : (
-        <>
-          <div className="dash-stats-strip" aria-label="Workspace Summary">
-            <div className="dash-stat-box">
-              <span className="dash-stat-box__label">ACCESS LEVEL</span>
-              <span className="dash-stat-box__value dash-stat-box__value--orange">
-                Administrator
-              </span>
-            </div>
-            <div className="dash-stat-box">
-              <span className="dash-stat-box__label">ACCOUNT STATUS</span>
-              <span className="dash-stat-box__value">
-                {isActive ? 'Active' : 'Inactive'}
-              </span>
-            </div>
-            <div className="dash-stat-box">
-              <span className="dash-stat-box__label">ASSIGNED ROLES</span>
-              <span className="dash-stat-box__value">{roles.length}</span>
-            </div>
-            <div className="dash-stat-box">
-              <span className="dash-stat-box__label">ACTIVE MODULES</span>
-              <span className="dash-stat-box__value">2 / {ADMIN_NAV_ITEMS.length}</span>
-            </div>
-          </div>
-
-          <div className="dash-grid">
-            <section className="dash-card dash-card--full" aria-labelledby="admin-account-heading">
-              <h2 id="admin-account-heading" className="dash-card__title">
-                Logged-In Administrator Account
-              </h2>
-              <dl className="dash-info-list">
-                <div className="dash-info-item">
-                  <dt>Name</dt>
-                  <dd>{displayName}</dd>
-                </div>
-                <div className="dash-info-item">
-                  <dt>Email</dt>
-                  <dd>{user?.email || '—'}</dd>
-                </div>
-                <div className="dash-info-item">
-                  <dt>Account Status</dt>
-                  <dd>
-                    <span className="dash-badge">{isActive ? 'Active' : 'Inactive'}</span>
-                  </dd>
-                </div>
-                <div className="dash-info-item">
-                  <dt>Assigned Roles</dt>
-                  <dd>{roles.join(', ')}</dd>
-                </div>
-              </dl>
-            </section>
-
-            <section className="dash-card">
-              <h2 className="dash-card__title">
-                {selectedNav?.upcoming
-                  ? `${selectedNav.label} (Planned Phase 2+)`
-                  : 'Team Management Ready'}
-              </h2>
-              <p className="dash-card__desc">
-                {selectedNav?.upcoming
-                  ? `The ${selectedNav.label} module is scheduled for a later CMS phase. Authentication, role verification, and team management are active.`
-                  : 'Invite Editors, assign roles, and activate or deactivate team accounts from the Team & Roles tab.'}
-              </p>
-              {!selectedNav?.upcoming && (
-                <div>
-                  <button
-                    type="button"
-                    className="tm-invite-btn"
-                    onClick={() => setActiveNavId('team-roles')}
-                  >
-                    <Users size={16} aria-hidden="true" />
-                    <span>Open Team &amp; Roles</span>
-                  </button>
-                </div>
-              )}
-            </section>
-
-            <section className="dash-card">
-              <h2 className="dash-card__title">Security &amp; Access Control</h2>
-              <p className="dash-card__desc">
-                Access is enforced via Supabase session authentication, active profile checks, Row Level Security policies on public.profiles and public.user_roles, and server-side Admin validation in the team-management Edge Function.
-              </p>
-            </section>
-          </div>
-        </>
-      )}
+    <DashboardLayout roleLabel="Admin" heading={current.label} subheading="Vista Technologies CRM" navItems={ADMIN_NAV_ITEMS}>
+      <Component />
     </DashboardLayout>
   )
 }

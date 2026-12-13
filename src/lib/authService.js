@@ -2,6 +2,13 @@ import { supabase } from './supabaseClient'
 
 const ALLOWED_ROLES = new Set(['admin', 'editor'])
 
+export function signInWithGoogle() {
+  return supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: new URL('/team-access', window.location.origin).href },
+  })
+}
+
 export function isProfileActive(profile) {
   if (!profile) return false
   if (typeof profile.is_active === 'boolean') return profile.is_active

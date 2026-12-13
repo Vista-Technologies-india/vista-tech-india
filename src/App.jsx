@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { MotionConfig } from 'motion/react'
 import { AuthProvider } from './context/AuthContext'
@@ -11,9 +11,10 @@ import TeamResetPasswordPage from './pages/TeamResetPasswordPage'
 import TeamAccessPage from './pages/TeamAccessPage'
 import TeamChooseRolePage from './pages/TeamChooseRolePage'
 import TeamAccessDeniedPage from './pages/TeamAccessDeniedPage'
-import AdminDashboardPage from './pages/AdminDashboardPage'
-import EditorDashboardPage from './pages/EditorDashboardPage'
 import './App.css'
+
+const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage'))
+const EditorDashboardPage = lazy(() => import('./pages/EditorDashboardPage'))
 
 export default function App() {
   return (
@@ -25,6 +26,7 @@ export default function App() {
 
           <Routes>
             <Route path="/" element={<HomePage />} />
+            <Route path="/login" element={<TeamLoginPage />} />
             <Route path="/team-login" element={<TeamLoginPage />} />
             <Route path="/team-forgot-password" element={<TeamForgotPasswordPage />} />
             <Route path="/team-reset-password" element={<TeamResetPasswordPage />} />
@@ -39,10 +41,12 @@ export default function App() {
             />
             <Route path="/team-access-denied" element={<TeamAccessDeniedPage />} />
             <Route
-              path="/team/admin"
+              path="/dashboard/*"
               element={
-                <ProtectedRoute requiredRole="admin">
-                  <AdminDashboardPage />
+                <ProtectedRoute requiredRole="admin" loginPath="/login">
+                  <Suspense fallback={<p role="status" className="vista-container">Loading workspace…</p>}>
+                    <AdminDashboardPage />
+                  </Suspense>
                 </ProtectedRoute>
               }
             />
@@ -50,10 +54,13 @@ export default function App() {
               path="/team/editor"
               element={
                 <ProtectedRoute requiredRole="editor">
-                  <EditorDashboardPage />
+                  <Suspense fallback={<p role="status" className="vista-container">Loading workspace…</p>}>
+                    <EditorDashboardPage />
+                  </Suspense>
                 </ProtectedRoute>
               }
             />
+            <Route path="/team/admin" element={<Navigate to="/dashboard" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </AuthProvider>
