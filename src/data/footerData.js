@@ -40,7 +40,7 @@ export const FOOTER_DATA = {
    */
   socials: [
     { id: 'linkedin', label: 'LinkedIn', href: '' },
-    { id: 'instagram', label: 'Instagram', href: '' },
+    { id: 'instagram', label: 'Instagram', href: 'https://www.instagram.com/vistatech.india?bqrl=MXFmNWRvaWN3a28wNA==' },
     { id: 'youtube', label: 'YouTube', href: '' },
   ],
   copyright: '2026 VISTA. ALL RIGHTS RESERVED',
