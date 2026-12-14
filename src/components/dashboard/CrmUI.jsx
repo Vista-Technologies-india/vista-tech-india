@@ -5,8 +5,8 @@ import { ArrowLeft, ArrowRight, X } from 'lucide-react'
 import { statusLabel } from '../../lib/crmFormat'
 import './CrmUI.css'
 
-export function StatusBadge({ status }) {
-  return <span className={'crm-status crm-status--' + status}>{statusLabel(status)}</span>
+export function StatusBadge({ status, label }) {
+  return <span className={'crm-status crm-status--' + status}>{label || statusLabel(status)}</span>
 }
 
 export function LoadStatus({ query, children }) {
@@ -56,8 +56,8 @@ export function Field({ label, children, wide = false }) {
   return <label className={wide ? 'crm-field crm-field--wide' : 'crm-field'}><span>{label}</span>{children}</label>
 }
 
-export function StatusOptions({ options }) {
-  return options.map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)
+export function StatusOptions({ options, formatLabel = statusLabel }) {
+  return options.map((status) => <option key={status} value={status}>{formatLabel(status)}</option>)
 }
 
 export function FormError({ error }) {
@@ -80,7 +80,7 @@ export function RecordTable({ columns, rows, onOpen, page, hasNext, onPage, empt
                     <th key={label} scope="row">
                       <button type="button" className="crm-record-link" onClick={() => onOpen(row.id)}>{value(row)}</button>
                     </th>
-                  ) : <td key={label}>{value(row)}</td>)}
+                  ) : <td key={label}>{value(row, onOpen)}</td>)}
                 </tr>
               ))}
             </tbody>

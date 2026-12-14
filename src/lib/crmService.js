@@ -25,7 +25,7 @@ const RECORDS = {
   },
   submissions: {
     table: 'crm_submissions',
-    list: 'id,title,status,submitted_at,updated_at',
+    list: 'id,title,submitted_by,status,submitted_at,updated_at',
     fields: 'id,title,description,submitted_by,project_id,status,review_note,submitted_at,reviewed_at,updated_at',
     search: ['title'],
     order: 'updated_at',
@@ -70,6 +70,16 @@ function searchPattern(search) {
   return '"' + ('%' + wildcard + '%').replace(/[\\"]/g, '\\$&') + '"'
 }
 
+async function attachSubmissionAuthors(rows, signal) {
+  const authorIds = Array.from(new Set(rows.map((row) => row.submitted_by).filter(Boolean)))
+  if (authorIds.length === 0) return rows
+  const { data } = check(
+    await supabase.from('profiles').select('id,full_name,email').in('id', authorIds).abortSignal(signal)
+  )
+  const byId = new Map((data || []).map((person) => [person.id, person]))
+  return rows.map((row) => ({ ...row, author: row.submitted_by ? byId.get(row.submitted_by) || null : null }))
+}
+
 export async function listCrmRecords(type, filters, signal) {
   const record = RECORDS[type]
   const start = filters.page * CRM_PAGE_SIZE
@@ -85,7 +95,11 @@ export async function listCrmRecords(type, filters, signal) {
   }
   if (filters.authorId) query = query.eq('submitted_by', filters.authorId)
   const { data } = check(await query.abortSignal(signal))
-  return { rows: data.slice(0, CRM_PAGE_SIZE), hasNext: data.length > CRM_PAGE_SIZE }
+  const pageRows = data.slice(0, CRM_PAGE_SIZE)
+  const rows = type === 'submissions' && !filters.authorId
+    ? await attachSubmissionAuthors(pageRows, signal)
+    : pageRows
+  return { rows, hasNext: data.length > CRM_PAGE_SIZE }
 }
 
 export async function getCrmRecord(type, id, signal, authorId) {
@@ -93,6 +107,10 @@ export async function getCrmRecord(type, id, signal, authorId) {
   let query = supabase.from(record.table).select(record.fields).eq('id', id)
   if (authorId) query = query.eq('submitted_by', authorId)
   const { data } = check(await query.abortSignal(signal).single())
+  if (type === 'submissions' && !authorId) {
+    const [enriched] = await attachSubmissionAuthors([data], signal)
+    return enriched
+  }
   return data
 }
 
@@ -171,6 +189,13 @@ export function saveSubmission(entry, fields, submit) {
   })
 }
 
+export function deleteSubmission(entry) {
+  return rpc('crm_delete_submission', {
+    _id: entry.id,
+    _version: entry.updated_at,
+  })
+}
+
 export function reviewSubmission(entry, decision, note, projectId) {
   return rpc('crm_review_submission', {
     _id: entry.id, _version: entry.updated_at, _decision: decision, _note: note, _project_id: projectId,
@@ -226,5 +251,33 @@ export async function getOverview(signal) {
   return {
     metrics: [results[0].count, results[2].count, results[4].count, results[6].count],
     recent: [results[1].data, results[3].data, results[5].data],
+  }
+}
+
+export async function getEditorOverview(userId, signal) {
+  const countQueries = SUBMISSION_STATUSES.map((status) =>
+    supabase.from('crm_submissions')
+      .select('id', { count: 'exact', head: true })
+      .eq('submitted_by', userId)
+      .eq('status', status)
+      .abortSignal(signal)
+  )
+  const recentQuery = supabase.from('crm_submissions')
+    .select('id,title,status,review_note,submitted_at,reviewed_at,updated_at')
+    .eq('submitted_by', userId)
+    .order('updated_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(5)
+    .abortSignal(signal)
+
+  const results = (await Promise.all([...countQueries, recentQuery])).map(check)
+  return {
+    counts: {
+      draft: results[0].count ?? 0,
+      pending: results[1].count ?? 0,
+      approved: results[2].count ?? 0,
+      rejected: results[3].count ?? 0,
+    },
+    recent: results[4].data || [],
   }
 }

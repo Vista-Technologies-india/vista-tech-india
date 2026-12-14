@@ -3,6 +3,7 @@ import React, { useCallback, useState } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { getCrmRecord, listCrmRecords } from '../../lib/crmService'
+import { statusLabel } from '../../lib/crmFormat'
 import { useCrmQuery } from './useCrm'
 import { CrmDialog, LoadStatus, RecordTable, StatusOptions } from './CrmUI'
 
@@ -12,7 +13,7 @@ function RecordDetails({ type, id, authorId, render, onSave }) {
 
   function saved(message, savedId) {
     onSave(message, savedId)
-    detail.reload()
+    if (savedId !== null) detail.reload()
   }
 
   return (
@@ -24,16 +25,18 @@ function RecordDetails({ type, id, authorId, render, onSave }) {
 
 export default function CrmRecords({
   type, title, description, singular, statuses, columns, authorId,
-  renderDetails, createLabel, empty,
+  renderDetails, createLabel, empty, formatStatus = statusLabel, onRecordsChange,
 }) {
   const [params, setParams] = useSearchParams()
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
-  const [page, setPage] = useState(0)
   const [notice, setNotice] = useState('')
   const selection = params.get('id')
   const filter = params.get('status')
   const status = statuses.includes(filter) ? filter : ''
+  const [pageState, setPageState] = useState({ status, page: 0 })
+  const page = pageState.status === status ? pageState.page : 0
+  const setPage = useCallback((nextPage) => setPageState({ status, page: nextPage }), [status])
   const load = useCallback((signal) => listCrmRecords(type, { search, status, page, authorId }, signal),
     [type, search, status, page, authorId])
   const query = useCrmQuery(load)
@@ -55,9 +58,11 @@ export default function CrmRecords({
   }
 
   function saved(message, id) {
-    if (selection === 'new' && id) open(id, true)
+    if (id === null) open(null, true)
+    else if (selection === 'new' && id) open(id, true)
     setNotice(message)
     query.reload()
+    onRecordsChange?.()
   }
 
   return (
@@ -95,7 +100,7 @@ export default function CrmRecords({
             <span>Status</span>
             <select value={status} onChange={(event) => changeStatus(event.target.value)}>
               <option value="">All statuses</option>
-              <StatusOptions options={statuses} />
+              <StatusOptions options={statuses} formatLabel={formatStatus} />
             </select>
           </label>
         </div>
