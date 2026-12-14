@@ -164,15 +164,17 @@ async function handleTeamRequest(
       }
     }
 
-    const members = (profilesRes.data ?? []).map((p) => ({
-      id: p.id,
-      email: p.email,
-      full_name: p.full_name,
-      is_active: p.is_active === true,
-      roles: rolesByUser.get(String(p.id)) ?? [],
-      created_at: p.created_at,
-      updated_at: p.updated_at,
-    }))
+    const members = (profilesRes.data ?? [])
+      .map((p) => ({
+        id: p.id,
+        email: p.email,
+        full_name: p.full_name,
+        is_active: p.is_active === true,
+        roles: rolesByUser.get(String(p.id)) ?? [],
+        created_at: p.created_at,
+        updated_at: p.updated_at,
+      }))
+      .filter((member) => member.roles.length > 0)
 
     return jsonResponse({ members })
   }

@@ -65,15 +65,17 @@ async function listViaRlsFallback() {
     }
   }
 
-  const members = (profilesRes.data || []).map((p) => ({
-    id: p.id,
-    email: p.email,
-    full_name: p.full_name,
-    is_active: p.is_active === true,
-    roles: rolesByUser.get(String(p.id)) || [],
-    created_at: p.created_at,
-    updated_at: p.updated_at,
-  }))
+  const members = (profilesRes.data || [])
+    .map((p) => ({
+      id: p.id,
+      email: p.email,
+      full_name: p.full_name,
+      is_active: p.is_active === true,
+      roles: rolesByUser.get(String(p.id)) || [],
+      created_at: p.created_at,
+      updated_at: p.updated_at,
+    }))
+    .filter((member) => member.roles.length > 0)
 
   return { members, error: null }
 }
@@ -85,7 +87,7 @@ export async function listTeamMembers() {
 
   if (!error && Array.isArray(data?.members)) {
     return {
-      members: data.members,
+      members: data.members.filter((member) => Array.isArray(member.roles) && member.roles.length > 0),
       edgeFunctionReady: true,
       error: null,
     }

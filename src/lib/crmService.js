@@ -246,7 +246,9 @@ export async function getOverview(signal) {
       .eq('status', counts[index])
     return [count.abortSignal(signal), latest.abortSignal(signal)]
   })
-  queries.push(supabase.from('profiles').select('id', { count: 'exact', head: true }).abortSignal(signal))
+  queries.push(
+    supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('is_active', true).abortSignal(signal)
+  )
   const results = (await Promise.all(queries)).map(check)
   return {
     metrics: [results[0].count, results[2].count, results[4].count, results[6].count],

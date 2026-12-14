@@ -155,9 +155,10 @@ export default function TeamManagementPanel() {
     await loadMembers()
   }
 
-  const activeCount = members.filter((m) => m.is_active).length
-  const editorCount = members.filter((m) => m.roles.includes('editor')).length
-  const adminCount = members.filter((m) => m.roles.includes('admin')).length
+  const teamMembers = members.filter((m) => Array.isArray(m.roles) && m.roles.length > 0)
+  const activeCount = teamMembers.filter((m) => m.is_active).length
+  const editorCount = teamMembers.filter((m) => m.is_active && m.roles.includes('editor')).length
+  const adminCount = teamMembers.filter((m) => m.is_active && m.roles.includes('admin')).length
 
   return (
     <div className="tm-wrap">
@@ -176,7 +177,7 @@ export default function TeamManagementPanel() {
       <div className="tm-stats-grid">
         <div className="tm-stat-card">
           <span className="tm-stat-label">Total Members</span>
-          <strong className="tm-stat-val">{members.length}</strong>
+          <strong className="tm-stat-val">{teamMembers.length}</strong>
         </div>
         <div className="tm-stat-card">
           <span className="tm-stat-label">Active Accounts</span>
@@ -315,13 +316,13 @@ export default function TeamManagementPanel() {
             <span className="auth-spinner" aria-hidden="true" />
             <span>Loading Vista team accounts...</span>
           </div>
-        ) : members.length === 0 ? (
+        ) : teamMembers.length === 0 ? (
           <p className="tm-empty-state">
             No team profiles returned yet. Deploy the Edge Function or verify Admin RLS read policies.
           </p>
         ) : (
           <div className="tm-member-list">
-            {members.map((member) => {
+            {teamMembers.map((member) => {
               const isSelf = member.id === currentUser?.id
               const isBusy = busyUserId === member.id
               const primaryRole = member.roles.includes('admin')
@@ -364,10 +365,11 @@ export default function TeamManagementPanel() {
                         <select
                           aria-label={`Role for ${member.full_name || member.email}`}
                           className="tm-role-select"
-                          value={primaryRole === 'none' ? 'editor' : primaryRole}
+                          value={primaryRole === 'none' ? '' : primaryRole}
                           onChange={(e) => handleRoleChange(member, e.target.value)}
                           disabled={isBusy || !edgeFunctionReady}
                         >
+                          {primaryRole === 'none' && <option value="" disabled>No role</option>}
                           <option value="editor">Editor</option>
                           <option value="admin">Admin</option>
                         </select>

@@ -101,7 +101,9 @@ export default function TeamAccessRequests({ onMembershipChange }) {
     <section className="dash-card" aria-labelledby="editor-requests-heading">
       <header className="crm-section-header">
         <div>
-          <h2 className="dash-card__title" id="editor-requests-heading">Editor access requests</h2>
+          <h2 className="dash-card__title" id="editor-requests-heading">
+            {status === 'pending' ? 'Pending Editor Access Requests' : 'Editor Access Requests'}
+          </h2>
           <p className="dash-card__desc">Review accounts that requested access to the Editor workspace.</p>
         </div>
         <div className="crm-actions">
@@ -136,7 +138,10 @@ export default function TeamAccessRequests({ onMembershipChange }) {
                       <div>
                         <h3>{request.full_name}</h3>
                         <p>{request.email}</p>
-                        <p>{statusLabel(request.requested_role)} · {crmDate(request.created_at)}</p>
+                        <p>
+                          {statusLabel(request.requested_role)} · {request.provider === 'google' ? 'Google' : 'Email'} · {crmDate(request.created_at)}
+                        </p>
+                        {request.review_note && <p>Note: {request.review_note}</p>}
                       </div>
                     </div>
                     <div className="crm-actions">
