@@ -365,6 +365,18 @@
   grid-column: 1 / -1;
 }
 
+.crm-form-section {
+  display: grid;
+  gap: 5px;
+  padding-top: 14px;
+  border-top: 1px solid #eee9e5;
+}
+
+.crm-form-section h3,
+.crm-form-section p {
+  margin: 0;
+}
+
 .crm-field :is(input, select, textarea) {
   width: 100%;
   font-weight: 400;
@@ -528,6 +540,12 @@ button.crm-stat-link {
   min-height: 34px;
   padding: 5px 10px;
   font-size: 0.82rem;
+}
+
+.crm-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .crm-button--danger {

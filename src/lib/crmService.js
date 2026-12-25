@@ -50,6 +50,7 @@ export function crmErrorMessage(error) {
   if (code === 'P0002' || code === 'PGRST116' || code === 'PGRST123') {
     return 'This record changed or is unavailable. Reload it and try again.'
   }
+  if (code === 'P0003') return error.message || 'This project cannot be deleted because it has linked records.'
   if (code === '23505') return 'This record already exists. Reload to see the latest version.'
   if (code === '23503') return 'A linked record is unavailable. Reload and try again.'
   if (['22023', '23502', '23514', '22P02'].includes(code)) {
@@ -195,6 +196,17 @@ export function publishProjectCopy(project, title, summary) {
   return rpc('crm_publish_project_copy', {
     _id: project.id, _version: project.updated_at, _title: title, _summary: summary,
   })
+}
+
+export function savePublicProjectCopy(project, title, summary) {
+  return rpc('crm_save_public_project_copy', {
+    _id: project.id, _version: project.updated_at,
+    _title: title || null, _summary: summary || null,
+  })
+}
+
+export function deleteProject(project) {
+  return rpc('crm_delete_project', { _id: project.id, _version: project.updated_at })
 }
 
 export async function getSubmissionHistory(id, signal) {
