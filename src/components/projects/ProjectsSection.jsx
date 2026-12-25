@@ -50,7 +50,7 @@ export default function ProjectsSection({ publishedProjects = [], loading = fals
     ...project,
     index: String(index + 1).padStart(2, '0'),
     status: 'CASE STUDY',
-    category: 'Vista Technologies',
+    category: project.category || 'Web Development',
     scopeTags: [],
     icon: LayoutGrid,
     featured: index === 0,
@@ -98,6 +98,19 @@ export default function ProjectsSection({ publishedProjects = [], loading = fals
               <motion.article
                 key={item.id ?? item.index}
                 className={`project-card ${item.featured ? 'project-card--featured' : ''}`}
+                {...(item.live_website_url ? {
+                  role: 'link', tabIndex: 0,
+                  onClick: (event) => {
+                    if (event.target.closest('a')) return
+                    window.open(item.live_website_url, '_blank', 'noopener,noreferrer')
+                  },
+                  onKeyDown: (event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      window.open(item.live_website_url, '_blank', 'noopener,noreferrer')
+                    }
+                  },
+                } : {})}
                 initial={{ opacity: 0, y: 22 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.14 }}
@@ -107,21 +120,20 @@ export default function ProjectsSection({ publishedProjects = [], loading = fals
                   ease: EDITORIAL_EASE,
                 }}
               >
-                {/* UI-Based Architectural Preview Header (No Fake Photos) */}
-                <div className="project-card__preview" aria-hidden="true">
+                <div className="project-card__preview">
+                  {item.cover_image_url ? (
+                    <img className="project-card__cover" src={item.cover_image_url} alt={`${item.title} website preview`} />
+                  ) : (
+                    <div className="project-card__fallback" aria-hidden="true">
+                      <LayoutGrid size={28} />
+                      <span>Website preview coming soon</span>
+                    </div>
+                  )}
                   <div className="project-card__preview-top">
                     <span className="project-card__status">{item.status}</span>
                     <span className="project-card__index">{item.index}</span>
                   </div>
 
-                  <div className="project-card__wireframe">
-                    <div className="wireframe-bar wireframe-bar--wide" />
-                    <div className="wireframe-row">
-                      <span className="wireframe-box" />
-                      <span className="wireframe-box wireframe-box--orange" />
-                      <span className="wireframe-box" />
-                    </div>
-                  </div>
                 </div>
 
                 <div className="project-card__body">
@@ -144,10 +156,13 @@ export default function ProjectsSection({ publishedProjects = [], loading = fals
                   </div>
 
                   <div className="project-card__footer">
-                    <a href="#contact" className="project-card__cta">
-                      <span>Discuss a Similar Project</span>
-                      <ArrowUpRight size={15} aria-hidden="true" />
-                    </a>
+                    {item.live_website_url ? (
+                      <a href={item.live_website_url} className="project-card__cta"
+                        target="_blank" rel="noopener noreferrer">
+                        <span>Explore Live Website</span>
+                        <ArrowUpRight size={15} aria-hidden="true" />
+                      </a>
+                    ) : <span className="project-card__cta project-card__cta--muted">Live website unavailable</span>}
                   </div>
                 </div>
               </motion.article>

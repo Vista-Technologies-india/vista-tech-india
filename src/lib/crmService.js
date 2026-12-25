@@ -17,8 +17,8 @@ const RECORDS = {
   },
   projects: {
     table: 'crm_projects',
-    list: 'id,title,client_name,status,progress,published_at,created_at',
-    fields: 'id,title,enquiry_id,client_name,client_email,service,description,status,progress,start_date,due_date,published_at,portfolio_submission_id,public_title,public_summary,updated_at',
+    list: 'id,title,client_name,status,progress,published_at,created_at,public_category,live_website_url,display_order,cover_image_path',
+    fields: 'id,title,enquiry_id,client_name,client_email,service,description,status,progress,start_date,due_date,published_at,portfolio_submission_id,public_title,public_summary,public_category,live_website_url,display_order,cover_image_path,updated_at',
     search: ['title', 'client_name', 'service'],
     order: 'created_at',
     title: 'title',
@@ -145,6 +145,31 @@ export async function saveProject(project, fields) {
   if (project) return updateRecord('crm_projects', 'id', project.id, project.updated_at, fields)
   const { data } = check(await supabase.from('crm_projects').insert(fields).select('id').single())
   return data.id
+}
+
+export async function uploadProjectCover(file) {
+  const extension = file.type === 'image/webp' ? 'webp' : file.type === 'image/png' ? 'png' : 'jpg'
+  const path = `project-covers/${crypto.randomUUID()}.${extension}`
+  const { error } = await supabase.storage.from('project-covers').upload(path, file, {
+    contentType: file.type,
+    cacheControl: '31536000',
+    upsert: false,
+  })
+  if (error) throw error
+  return path
+}
+
+export async function removeProjectCover(path) {
+  if (!path) return
+  const { error } = await supabase.storage.from('project-covers').remove([path])
+  if (error) throw error
+}
+
+export async function getProjectCoverUrl(path) {
+  if (!path) return null
+  const { data, error } = await supabase.storage.from('project-covers').createSignedUrl(path, 3600)
+  if (error) throw error
+  return data.signedUrl
 }
 
 export async function listApprovedSubmissions(projectId, signal) {

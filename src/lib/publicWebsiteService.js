@@ -4,7 +4,14 @@ import { supabase } from './supabaseClient'
 
 export async function getPublicWebsite(signal) {
   const { data, error } = await supabase.rpc('crm_public_website').abortSignal(signal)
-  return error ? null : data
+  if (error || !data) return null
+  const projects = await Promise.all((data.projects || []).map(async (project) => {
+    if (!project.cover_image_path) return project
+    const result = await supabase.storage.from('project-covers')
+      .createSignedUrl(project.cover_image_path, 3600)
+    return { ...project, cover_image_url: result.error ? null : result.data?.signedUrl || null }
+  }))
+  return { ...data, projects }
 }
 
 export function resolvePublicServices(overrides) {

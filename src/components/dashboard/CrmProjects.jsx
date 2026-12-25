@@ -1,8 +1,9 @@
 
-import React, { useCallback, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  crmInputError, listApprovedSubmissions, PROJECT_STATUSES, publishProject, publishProjectCopy, saveProject,
+  crmInputError, getProjectCoverUrl, listApprovedSubmissions, PROJECT_STATUSES, publishProject, publishProjectCopy,
+  removeProjectCover, saveProject, uploadProjectCover,
 } from '../../lib/crmService'
 import CrmRecords from './CrmRecords'
 import { crmDate } from '../../lib/crmFormat'
@@ -100,12 +101,82 @@ function ProjectPublication({ project, onSave }) {
 
 function ProjectDetails({ project, onSave }) {
   const mutation = useCrmMutation(onSave)
+  const coverMutation = useCrmMutation(onSave)
+  const [coverPath, setCoverPath] = useState(project?.cover_image_path || '')
+  const [coverPreview, setCoverPreview] = useState('')
+  const [coverFile, setCoverFile] = useState(null)
+  const [coverError, setCoverError] = useState('')
+  const [coverProgress, setCoverProgress] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    if (project?.cover_image_path) getProjectCoverUrl(project.cover_image_path).then((url) => {
+      if (active) setCoverPreview(url)
+    }).catch(() => {})
+    return () => { active = false }
+  }, [project?.cover_image_path])
+
+  function chooseCover(event) {
+    const file = event.target.files?.[0]
+    setCoverError('')
+    if (!file) return
+    if (!['image/webp', 'image/png', 'image/jpeg'].includes(file.type)) {
+      setCoverError('Use a WebP, PNG, or JPEG image.')
+      event.target.value = ''
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setCoverError('The cover image must be 5 MB or smaller.')
+      event.target.value = ''
+      return
+    }
+    setCoverFile(file)
+    setCoverPreview(URL.createObjectURL(file))
+  }
+
+  async function uploadCover() {
+    if (!project?.id || !coverFile) return
+    setCoverProgress(10)
+    const previousPath = coverPath
+    const nextPath = await uploadProjectCover(coverFile)
+    setCoverProgress(70)
+    try {
+      await saveProject(project, { cover_image_path: nextPath })
+      if (previousPath) await removeProjectCover(previousPath)
+      setCoverPath(nextPath)
+      setCoverFile(null)
+      setCoverProgress(100)
+      return nextPath
+    } catch (error) {
+      await removeProjectCover(nextPath).catch(() => {})
+      throw error
+    }
+  }
+
+  function handleUpload() {
+    setCoverError('')
+    coverMutation.run(uploadCover, 'Project cover uploaded.')
+  }
+
+  function handleRemoveCover() {
+    if (!project?.id || !coverPath || !window.confirm('Remove this project cover image?')) return
+    setCoverError('')
+    coverMutation.run(async () => {
+      await saveProject(project, { cover_image_path: null })
+      await removeProjectCover(coverPath)
+      setCoverPath('')
+      setCoverPreview('')
+    }, 'Project cover removed.')
+  }
+
   function save(event) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    const fields = Object.fromEntries(['title', 'client_name', 'client_email', 'service', 'description', 'status']
+    const fields = Object.fromEntries(['title', 'client_name', 'client_email', 'service', 'description', 'status', 'public_category', 'live_website_url']
       .map((field) => [field, form.get(field).trim()]))
     fields.progress = Number(form.get('progress'))
+    fields.display_order = Number(form.get('display_order'))
+    fields.live_website_url = fields.live_website_url || null
     fields.start_date = form.get('start_date') || null
     fields.due_date = form.get('due_date') || null
 
@@ -113,6 +184,11 @@ function ProjectDetails({ project, onSave }) {
       if (fields.title.length < 2) throw crmInputError('Enter a project title with at least two characters.')
       if (fields.start_date && fields.due_date && fields.due_date < fields.start_date) {
         throw crmInputError('The due date must be on or after the start date.')
+      }
+      if (fields.live_website_url) {
+        try {
+          if (new URL(fields.live_website_url).protocol !== 'https:') throw new Error()
+        } catch { throw crmInputError('Live website URL must be a valid HTTPS URL.') }
       }
       return saveProject(project, fields)
     }, project ? 'Project saved.' : 'Project created.')
@@ -134,6 +210,11 @@ function ProjectDetails({ project, onSave }) {
           <Field label="Progress (%)">
             <input name="progress" type="number" required min={0} max={100} step={1} defaultValue={project?.progress ?? 0} />
           </Field>
+          <Field label="Public category"><input name="public_category" maxLength={80} defaultValue={project?.public_category || 'Web Development'} /></Field>
+          <Field label="Display order"><input name="display_order" type="number" min={0} max={100000} step={1} defaultValue={project?.display_order ?? 0} /></Field>
+          <Field label="Live website URL" wide>
+            <input name="live_website_url" type="url" placeholder="https://example.com" defaultValue={project?.live_website_url || ''} />
+          </Field>
           <Field label="Internal project description" wide>
             <textarea name="description" rows={4} maxLength={5000} defaultValue={project?.description} />
           </Field>
@@ -144,6 +225,31 @@ function ProjectDetails({ project, onSave }) {
         </div>
         <FormError error={mutation.error} />
       </form>
+      <section className="crm-cover-manager" aria-labelledby="cover-manager-heading">
+        <h3 id="cover-manager-heading">Public project cover</h3>
+        <p className="crm-field-hint">Use a 16:9 WebP, PNG, or JPEG up to 5 MB. Upload the project first before adding a cover.</p>
+        {coverPreview && <img className="crm-cover-preview" src={coverPreview} alt="Project cover preview" />}
+        <label className="crm-button" htmlFor="project-cover-file">Choose cover image</label>
+        <input id="project-cover-file" type="file" accept="image/webp,image/png,image/jpeg" onChange={chooseCover} hidden />
+        <div className="crm-actions">
+          <button className="dash-action" type="button" disabled={!project?.id || !coverFile || coverMutation.busy} onClick={handleUpload}>
+            {coverMutation.busy ? 'Uploading cover...' : coverFile ? 'Upload / replace cover' : 'Select an image to upload'}
+          </button>
+          {coverPath && <button className="crm-button crm-button--danger" type="button" disabled={coverMutation.busy} onClick={handleRemoveCover}>Remove cover</button>}
+        </div>
+        {coverMutation.busy && <progress className="crm-upload-progress" value={coverProgress || undefined} max="100" aria-label="Cover upload progress" />}
+        <FormError error={coverError || coverMutation.error} />
+      </section>
+      <section className="crm-public-preview" aria-label="Public project card preview">
+        <div className="crm-public-preview__label">Public card preview</div>
+        {coverPreview && <img src={coverPreview} alt="" />}
+        <div className="crm-public-preview__body">
+          <span>{project?.public_category || project?.service || 'Web Development'}</span>
+          <h3>{project?.public_title || project?.title || 'Project title'}</h3>
+          <p>{project?.public_summary || project?.description || 'Add public copy in the publication panel below.'}</p>
+          <small>{project?.live_website_url ? 'Explore Live Website ↗' : 'Live website unavailable'}</small>
+        </div>
+      </section>
       {project && <ProjectPublication project={project} onSave={onSave} />}
     </div>
   )
